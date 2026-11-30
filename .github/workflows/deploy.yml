@@ -4,6 +4,9 @@ on: # Definições dos gatilhos
   push: # Sempre que der um push
     branches:
       - main # Na branch main
+    paths:
+      - "app_campo/**" # E se houver alterações na pasta app_campo
+      - ".github/workflows/deploy.yml" # Ou se houver alterações no arquivo de workflow
   workflow_dispatch: # Permite que o workflow seja executado manualmente no github actions
 
 permissions:
@@ -29,3 +32,14 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./app_campo
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
