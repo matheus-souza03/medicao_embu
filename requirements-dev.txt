@@ -1,0 +1,9 @@
+# Para desenvolver e testar no computador (python -m pytest).
+-r requirements-servidor.txt
+pytest>=8.0
+# Os testes leem os .docx (textos, fontes, fotos e tabelas).
+python-docx>=1.1
+# tests/test_libreoffice.py lê o PDF que o LibreOffice faz do .docx (onde cada coisa cai na página).
+pymupdf>=1.24
+# Só para ferramentas/fontes_tabulares.py (cria as fontes com números tabulares).
+fonttools>=4.50

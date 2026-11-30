@@ -1,0 +1,31 @@
+name: Deploy GitHub Pages
+
+on: # Definições dos gatilhos
+  push: # Sempre que der um push
+    branches:
+      - main # Na branch main
+  workflow_dispatch: # Permite que o workflow seja executado manualmente no github actions
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages # Define o nome da fila que o atual workflow pertence. Workflows com o mesmo nome de fila não podem ser executados ao mesmo tempo
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Configurar o Pages
+        uses: actions/configure-pages@v5
+
+      - name: Empacotar os arquivos
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./app_campo

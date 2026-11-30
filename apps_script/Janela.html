@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <base target="_top" />
+    <meta charset="utf-8" />
+    <!-- Janela do menu "Relatório > Gerar relatório" (aberta por abrirRelatorio, em Menu.gs).
+       Estilo do app de campo: docs/lancamento_offline/design_app_campo.md -->
+    <style>
+      :root {
+        --amarelo-500: #ffc844; /* Sunglow */
+        --azul-900: #211261; /* Midnight Blue */
+        --azul-700: hsl(249 50% 34%);
+        --azul-100: hsl(249 60% 96%);
+        --texto: var(--azul-900);
+        --texto-suave: hsl(249 14% 36%);
+        --borda: hsl(249 16% 86%);
+        --borda-campo: hsl(249 16% 62%);
+        --superficie: hsl(249 30% 97%);
+        --vermelho-700: hsl(4 72% 40%);
+        --vermelho-50: hsl(4 90% 96%);
+        --verde-700: hsl(145 63% 26%);
+        --fonte: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --texto-titulo: 20px;
+        --texto-base: 16px;
+        --texto-pequeno: 14px;
+        --raio: 10px;
+        --foco: 0 0 0 3px var(--amarelo-500), 0 0 0 5px var(--azul-900);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        font-family: var(--fonte);
+        font-size: var(--texto-base);
+        line-height: 1.5;
+        color: var(--texto);
+        background: #fff;
+      }
+      .faixa {
+        height: 6px;
+        background: repeating-linear-gradient(
+          -45deg,
+          var(--amarelo-500) 0 12px,
+          var(--azul-900) 12px 24px
+        );
+      }
+      main {
+        padding: 16px 24px 24px;
+      }
+      h2 {
+        font-size: var(--texto-titulo);
+        margin: 8px 0 16px;
+      }
+      h3 {
+        font-size: var(--texto-base);
+        margin: 20px 0 8px;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      .detalhe {
+        font-size: var(--texto-pequeno);
+        color: var(--texto-suave);
+      }
+      .lembrete {
+        font-weight: 600;
+      }
+      .campo {
+        margin-bottom: 8px;
+      }
+      label {
+        display: block;
+        font-size: var(--texto-pequeno);
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      input {
+        width: 100%;
+        height: 48px;
+        padding: 0 12px;
+        font: inherit;
+        color: inherit;
+        border: 1px solid var(--borda-campo);
+        border-radius: var(--raio);
+        background: #fff;
+      }
+      input:focus {
+        outline: none;
+        box-shadow: var(--foco);
+      }
+      input[aria-invalid="true"] {
+        border-color: var(--vermelho-700);
+      }
+      .erro-campo {
+        color: var(--vermelho-700);
+        font-size: var(--texto-pequeno);
+        margin: 4px 0 0;
+      }
+      .aviso {
+        background: var(--vermelho-50);
+        color: var(--vermelho-700);
+        border-radius: var(--raio);
+        padding: 12px 16px;
+      }
+      .aviso:empty,
+      .erro-campo:empty {
+        display: none;
+      }
+      .aviso ul {
+        margin-top: 4px;
+      }
+      ul {
+        margin: 0;
+        padding-left: 20px;
+      }
+      li {
+        margin-bottom: 4px;
+      }
+      .lista-rolavel {
+        max-height: 150px;
+        overflow-y: auto;
+        border: 1px solid var(--borda);
+        border-radius: var(--raio);
+        padding: 8px 12px 8px 28px;
+        font-size: var(--texto-pequeno);
+      }
+      .tabela-saldo {
+        max-height: 240px;
+        overflow-y: auto;
+        border: 1px solid var(--borda);
+        border-radius: var(--raio);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--texto-pequeno);
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background: var(--superficie);
+        font-weight: 600;
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--borda);
+      }
+      td {
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--borda);
+        vertical-align: top;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      .numero {
+        text-align: right;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .unidade {
+        color: var(--texto-suave);
+        white-space: nowrap;
+      }
+      .negativo {
+        color: var(--vermelho-700);
+        font-weight: 600;
+      }
+      .botoes {
+        display: flex;
+        gap: 12px;
+        margin-top: 24px;
+        flex-wrap: wrap;
+      }
+      button,
+      .botao {
+        min-height: 48px;
+        padding: 0 20px;
+        font: inherit;
+        font-weight: 600;
+        border-radius: var(--raio);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+      }
+      button:focus-visible,
+      .botao:focus-visible,
+      a:focus-visible {
+        outline: none;
+        box-shadow: var(--foco);
+      }
+      .principal {
+        background: var(--azul-900);
+        color: #fff;
+        border: 0;
+      }
+      .principal:hover {
+        background: var(--azul-700);
+      }
+      .secundario {
+        background: #fff;
+        color: var(--azul-900);
+        border: 1px solid var(--azul-900);
+      }
+      .secundario:hover {
+        background: var(--azul-100);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .links {
+        margin: 0 0 16px;
+      }
+      .tempo {
+        font-size: var(--texto-titulo);
+        font-variant-numeric: tabular-nums;
+      }
+      .pronto {
+        color: var(--verde-700);
+      }
+      a {
+        color: var(--azul-900);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="faixa"></div>
+    <main>
+      <section id="tela-inicio">
+        <p class="lembrete" id="lembrete"></p>
+        <p id="lancamentos"></p>
+        <p class="aviso" id="falta-configurar"></p>
+        <form id="formulario" novalidate>
+          <div class="campo">
+            <label for="nome_arquivo">Nome do arquivo</label>
+            <input id="nome_arquivo" autocomplete="off" />
+            <p class="erro-campo" id="erro-nome_arquivo"></p>
+          </div>
+
+          <h3>Saldo de materiais</h3>
+          <div class="tabela-saldo" id="tabela-saldo">
+            <table>
+              <thead>
+                <tr>
+                  <th>Material</th>
+                  <th>Unid.</th>
+                  <th class="numero">Disponibilizado</th>
+                  <th class="numero">Utilizado</th>
+                  <th class="numero">Saldo</th>
+                </tr>
+              </thead>
+              <tbody id="saldo"></tbody>
+            </table>
+          </div>
+          <p class="detalhe" id="saldo-vazio" hidden>Nenhum material neste relatório.</p>
+          <p class="detalhe">Disponibilizado é a QUANTIDADE da aba "Entradas".</p>
+
+          <div id="caixa-avisos" hidden>
+            <h3>Avisos</h3>
+            <ul class="lista-rolavel" id="avisos"></ul>
+          </div>
+          <div class="aviso" id="caixa-bloqueios" hidden>
+            <strong>Corrija a planilha e abra esta janela de novo:</strong>
+            <ul id="bloqueios"></ul>
+          </div>
+
+          <div class="botoes">
+            <button type="submit" class="principal" id="gerar">Gerar relatório</button>
+            <button type="button" class="secundario" data-fechar>Cancelar</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="tela-gerando" hidden>
+        <h2>Gerando o relatório...</h2>
+        <p>Leva até um minuto. Não feche esta janela.</p>
+        <p class="tempo" id="tempo">0:00</p>
+      </section>
+
+      <section id="tela-pronto" hidden>
+        <h2 class="pronto" id="titulo-pronto"></h2>
+        <p id="texto-pasta"></p>
+        <div class="botoes links">
+          <a class="botao secundario" id="baixar" target="_blank" rel="noopener">Baixar o relatório</a>
+          <a class="botao secundario" id="baixar-saldo" target="_blank" rel="noopener">Baixar o saldo</a>
+          <a class="botao secundario" id="abrir-pasta" target="_blank" rel="noopener">Abrir a pasta no Drive</a>
+        </div>
+        <h3>Ocorrências</h3>
+        <ul class="lista-rolavel" id="ocorrencias"></ul>
+        <p class="detalhe" id="mais-ocorrencias"></p>
+        <h3>Fechar o relatório</h3>
+        <p id="texto-fechar"></p>
+        <p class="aviso" id="erro-fechar"></p>
+        <div class="botoes">
+          <button type="button" class="principal" id="fechar-relatorio">Fechar o relatório</button>
+          <button type="button" class="secundario" id="agora-nao">Agora não</button>
+        </div>
+      </section>
+
+      <section id="tela-erro" hidden>
+        <h2>Não deu certo</h2>
+        <p class="aviso" id="mensagem-erro"></p>
+        <div class="botoes">
+          <button type="button" class="principal" id="voltar">Voltar</button>
+          <button type="button" class="secundario" data-fechar>Fechar</button>
+        </div>
+      </section>
+
+      <section id="tela-fechado" hidden>
+        <h2 class="pronto">Relatório fechado</h2>
+        <p id="texto-conclusao"></p>
+        <p>
+          <a id="abrir-antigos" target="_blank" rel="noopener"></a>
+        </p>
+        <div class="botoes">
+          <button type="button" class="principal" data-fechar>Ok</button>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      // Funções de Relatorio.gs (a mesma conferência do nome do Apps Script), injetadas por abrirRelatorio.
+      <?!= codigo ?>
+
+      var DADOS = <?!= dados ?>;
+
+      (function () {
+        var TELAS = ["inicio", "gerando", "pronto", "erro", "fechado"];
+        var cronometro = null;
+        var $ = function (id) { return document.getElementById(id); };
+
+        function mostrar(tela) {
+          TELAS.forEach(function (nome) { $("tela-" + nome).hidden = nome !== tela; });
+          pararCronometro();
+        }
+
+        function marcarErro(mensagem) {
+          $("erro-nome_arquivo").textContent = mensagem || "";
+          $("nome_arquivo").setAttribute("aria-invalid", mensagem ? "true" : "false");
+          if (mensagem) $("nome_arquivo").focus();
+        }
+
+        function preencherLista(lista, itens) {
+          lista.textContent = "";
+          itens.forEach(function (texto) {
+            var item = document.createElement("li");
+            item.textContent = texto;
+            lista.appendChild(item);
+          });
+        }
+
+        function celula(texto, classe) {
+          var td = document.createElement("td");
+          td.textContent = texto;
+          if (classe) td.className = classe;
+          return td;
+        }
+
+        function preencherSaldo(linhas) {
+          $("saldo").textContent = "";
+          linhas.forEach(function (linha) {
+            var tr = document.createElement("tr");
+            tr.appendChild(celula(linha.material));
+            tr.appendChild(celula(linha.unidade, "unidade"));
+            tr.appendChild(celula(linha.disponibilizado, "numero"));
+            tr.appendChild(celula(linha.utilizado, "numero"));
+            tr.appendChild(celula(linha.saldo, linha.negativo ? "numero negativo" : "numero"));
+            $("saldo").appendChild(tr);
+          });
+          $("tabela-saldo").hidden = linhas.length === 0;
+          $("saldo-vazio").hidden = linhas.length > 0;
+        }
+
+        function iniciarCronometro() {
+          var inicio = Date.now();
+          $("tempo").textContent = "0:00";
+          cronometro = setInterval(function () {
+            var segundos = Math.floor((Date.now() - inicio) / 1000);
+            $("tempo").textContent = Math.floor(segundos / 60) + ":" + String(segundos % 60).padStart(2, "0");
+          }, 1000);
+        }
+
+        function pararCronometro() {
+          if (cronometro) clearInterval(cronometro);
+          cronometro = null;
+        }
+
+        function mostrarErro(mensagem, podeVoltar) {
+          $("mensagem-erro").textContent = mensagem;
+          $("voltar").hidden = !podeVoltar;
+          mostrar("erro");
+        }
+
+        function falhou(erro) {
+          mostrarErro("Não foi possível falar com a planilha: " + (erro && erro.message ? erro.message : erro) + " Tente de novo.", true);
+        }
+
+        function gerar(evento) {
+          evento.preventDefault();
+          if (!DADOS.podeGerar) return;
+          var dados = { nome_arquivo: $("nome_arquivo").value };
+          var validado = validarNomeArquivo(dados.nome_arquivo);
+          if (validado.erro) return marcarErro(validado.erro);
+          marcarErro("");
+          $("gerar").disabled = true;
+          mostrar("gerando");
+          iniciarCronometro();
+          google.script.run.withSuccessHandler(mostrarResultado).withFailureHandler(falhou).gerarRelatorio(dados);
+        }
+
+        function mostrarResultado(resposta) {
+          $("gerar").disabled = !DADOS.podeGerar;
+          if (!resposta.ok && resposta.campo) {
+            mostrar("inicio");
+            return marcarErro(resposta.erro);
+          }
+          if (!resposta.ok) return mostrarErro(resposta.erro, true);
+          var tela = resposta.tela;
+          $("titulo-pronto").textContent = tela.titulo;
+          $("texto-pasta").textContent = tela.pasta;
+          $("baixar").href = resposta.baixar;
+          $("baixar-saldo").href = resposta.baixarSaldo;
+          $("abrir-pasta").href = resposta.abrirPasta;
+          preencherLista($("ocorrencias"), tela.ocorrencias.length ? tela.ocorrencias : ["Nenhuma ocorrência."]);
+          $("mais-ocorrencias").textContent = tela.maisOcorrencias;
+          $("texto-fechar").textContent = tela.fechar;
+          $("erro-fechar").textContent = "";
+          $("fechar-relatorio").disabled = false;
+          $("agora-nao").disabled = false;
+          mostrar("pronto");
+        }
+
+        function fecharRelatorio() {
+          $("fechar-relatorio").disabled = true;
+          $("agora-nao").disabled = true;
+          $("fechar-relatorio").textContent = "Fechando o relatório...";
+          google.script.run.withSuccessHandler(mostrarConclusao).withFailureHandler(falhou).confirmarFechamento();
+        }
+
+        function mostrarConclusao(resposta) {
+          $("fechar-relatorio").textContent = "Fechar o relatório";
+          $("fechar-relatorio").disabled = false;
+          $("agora-nao").disabled = false;
+          if (!resposta.ok && resposta.gerarDeNovo) return mostrarErro(resposta.erro, false);
+          if (!resposta.ok) {
+            $("erro-fechar").textContent = resposta.erro;
+            return;
+          }
+          var conclusao = resposta.conclusao;
+          $("texto-conclusao").textContent = conclusao.texto;
+          $("abrir-antigos").textContent = 'Abrir a planilha "' + conclusao.planilha + '"';
+          $("abrir-antigos").href = conclusao.url;
+          $("abrir-antigos").hidden = !conclusao.url;
+          mostrar("fechado");
+        }
+
+        function fecharJanela() {
+          google.script.host.close();
+        }
+
+        Array.prototype.forEach.call(document.querySelectorAll("[data-fechar]"), function (botao) {
+          botao.addEventListener("click", fecharJanela);
+        });
+        if (DADOS.erroAoAbrir) return mostrarErro(DADOS.erroAoAbrir, false);
+
+        // Início
+        $("lembrete").textContent = DADOS.lembrete;
+        $("lancamentos").textContent = DADOS.lancamentos;
+        $("falta-configurar").textContent = DADOS.faltaConfigurar;
+        $("nome_arquivo").value = DADOS.sugestao;
+        preencherSaldo(DADOS.saldo);
+        preencherLista($("avisos"), DADOS.avisos);
+        $("caixa-avisos").hidden = DADOS.avisos.length === 0;
+        preencherLista($("bloqueios"), DADOS.bloqueios);
+        $("caixa-bloqueios").hidden = DADOS.bloqueios.length === 0;
+        $("gerar").disabled = !DADOS.podeGerar;
+
+        $("formulario").addEventListener("submit", gerar);
+        $("fechar-relatorio").addEventListener("click", fecharRelatorio);
+        $("agora-nao").addEventListener("click", fecharJanela);
+        $("voltar").addEventListener("click", function () { mostrar("inicio"); });
+        if (DADOS.podeGerar) $("gerar").focus();
+      })();
+    </script>
+  </body>
+</html>

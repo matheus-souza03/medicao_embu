@@ -1,0 +1,18 @@
+# Credenciais do Google (nunca versionar)
+credenciais/*
+
+.DS_Store
+~$*
+
+# Gerador do relatório (Python): ambiente, caches, pacotes e amostras
+.venv/
+__pycache__/
+.pytest_cache/
+build/
+saida/
+
+# Clasp (Apps Script): configuração local e credenciais de login
+apps_script/.clasp.json
+.clasprc.json
+
+

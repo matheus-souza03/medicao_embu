@@ -1,0 +1,5 @@
+# Só o código do Apps Script vai para o Google (opção avançada com clasp).
+**/**
+!appsscript.json
+!*.gs
+!*.html

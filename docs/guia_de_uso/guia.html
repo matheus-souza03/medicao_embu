@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Guia do app Manutenção</title>
+<!--
+  Guia do app de campo, para os técnicos. Fonte do PDF desta pasta.
+  Para gerar o PDF de novo (na pasta docs/guia_de_uso):
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --no-pdf-header-footer \
+      --print-to-pdf="Guia do app Manutenção.pdf" guia.html
+  As telas em imagens/ são prints do app (app_campo/tests/teste_navegador.mjs), com 780 px de largura.
+  As marcações usam as coordenadas desses prints em pixels: --x1/--y1/--x2/--y2 e --y.
+  Paleta e regras visuais: docs/lancamento_offline/design_app_campo.md.
+-->
+<style>
+  @font-face {
+    font-family: "Roboto";
+    src: url("fontes/roboto-latin.woff2") format("woff2");
+    font-weight: 100 900;
+  }
+
+  :root {
+    --amarelo: #ffc844;            /* Sunglow */
+    --azul: #211261;               /* Midnight Blue */
+    --texto-suave: hsl(249 14% 36%);
+    --borda: hsl(249 16% 86%);
+    --superficie: hsl(249 30% 97%);
+    --verde: hsl(145 63% 26%);
+    --vermelho: hsl(4 72% 40%);
+
+    /* Três tamanhos */
+    --t-titulo: 32px;
+    --t-base: 17px;
+    --t-pequeno: 13.5px;
+  }
+
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  body {
+    font-family: "Roboto", system-ui, sans-serif;
+    font-size: var(--t-base);
+    line-height: 1.45;
+    color: var(--azul);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  h1, h2, p, ul { margin: 0; }
+  b { font-weight: 700; }
+
+  .pagina { position: relative; width: 210mm; height: 297mm; padding: 17mm 16mm; overflow: hidden; break-after: page; }
+  .pagina:last-child { break-after: auto; }
+  /* A faixa zebrada do topo do app: o único enfeite */
+  .zebra { position: absolute; top: 0; left: 0; right: 0; height: 3.2mm;
+    background: repeating-linear-gradient(-45deg, var(--azul) 0 3.2mm, var(--amarelo) 3.2mm 6.4mm); }
+  .topo { display: flex; align-items: center; gap: 6px; font-size: var(--t-pequeno); font-weight: 700; }
+  .topo img { width: 18px; height: 18px; }
+  h1 { font-size: var(--t-titulo); line-height: 1.15; font-weight: 700; margin-top: 9mm; letter-spacing: -0.01em; }
+  .sub { color: var(--texto-suave); margin-top: 3mm; }
+
+  /* ---------- Print com marcações ---------- */
+  .anotada { position: relative; --w: 74mm; --vao: 13mm; --k: calc(var(--w) / 780); margin-top: 9mm; }
+  .tela { width: var(--w); border: 1px solid var(--borda); border-radius: 14px; overflow: hidden; }
+  .tela img { display: block; width: 101.5%; } /* esconde a barra de rolagem do print, na borda direita */
+  .tela--solta { border: 0; border-radius: 0; }
+  /* Moldura igual ao destaque de campo do próprio app (amarelo por dentro, azul por fora) */
+  .marca {
+    position: absolute;
+    left: calc(var(--x1) * var(--k)); top: calc(var(--y1) * var(--k));
+    width: calc((var(--x2) - var(--x1)) * var(--k)); height: calc((var(--y2) - var(--y1)) * var(--k));
+    border-radius: 9px;
+    box-shadow: 0 0 0 2.5px var(--amarelo), 0 0 0 4.5px var(--azul);
+  }
+  .linha {
+    position: absolute;
+    left: calc(var(--x) * var(--k) + 2mm); top: calc(var(--y) * var(--k) - 0.75px);
+    width: calc(var(--w) + var(--vao) - var(--x) * var(--k) - 4mm); height: 1.5px;
+    background: var(--azul);
+  }
+  .rotulo {
+    position: absolute;
+    left: calc(var(--w) + var(--vao)); right: 0; top: calc(var(--y) * var(--k));
+    transform: translateY(-50%);
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .rotulo b { display: block; }
+  .rotulo small { display: block; font-size: var(--t-pequeno); color: var(--texto-suave); margin-top: 2px; }
+  .num {
+    flex: none; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--azul); color: #fff; font-size: var(--t-pequeno); font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ponto { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--azul); margin-top: 8px; }
+
+  .entre { text-align: center; font-size: var(--t-pequeno); color: var(--texto-suave); margin: 4mm 0; width: 84mm; }
+
+  .caixa { background: var(--superficie); border-radius: 12px; padding: 5mm 6mm; }
+
+  /* Passos curtos (sequência de verdade) */
+  .passos { list-style: none; padding: 0; display: grid; gap: 3mm; margin-top: 3mm; }
+  .passos li { display: flex; align-items: center; gap: 10px; }
+
+  /* Cuidados */
+  .regra { display: grid; grid-template-columns: 80mm 1fr; gap: 10mm; align-items: center; margin-top: 14mm; }
+  .regra img { display: block; width: 100%; border-radius: 12px; border: 1px solid var(--borda); }
+  .regra p { font-size: var(--t-titulo); line-height: 1.2; font-weight: 700; }
+  .regra small { display: block; font-size: var(--t-base); font-weight: 400; color: var(--texto-suave); margin-top: 3mm; line-height: 1.45; }
+  .cuidados { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 18mm; }
+  .cuidados h2 { font-size: var(--t-base); padding-bottom: 2.5mm; border-bottom: 2px solid currentColor; margin-bottom: 1mm; }
+  .cuidados .sim h2 { color: var(--verde); }
+  .cuidados .nao h2 { color: var(--vermelho); }
+  .cuidados ul { list-style: none; padding: 0; }
+  .cuidados li { display: flex; gap: 12px; align-items: flex-start; padding: 6mm 0; border-bottom: 1px solid var(--borda); font-weight: 500; }
+  .cuidados li::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 8px; }
+  .cuidados .sim li::before { background: var(--verde); }
+  .cuidados .nao li::before { background: var(--vermelho); }
+
+  .rodape { position: absolute; left: 16mm; right: 16mm; bottom: 9mm; text-align: right; font-size: var(--t-pequeno); color: var(--texto-suave); }
+</style>
+</head>
+<body>
+
+<!-- ========== 1. Lançar ========== -->
+<section class="pagina">
+  <div class="zebra"></div>
+  <div class="topo"><img src="imagens/marca.png" alt="">Manutenção · guia do app</div>
+  <h1>Lançar um serviço</h1>
+  <p class="sub">Obrigatórios: data, as duas fotos, logradouro, bairro e Nº.</p>
+
+  <div class="anotada" style="--w: 84mm;">
+    <div class="tela"><img src="imagens/formulario.png" alt="Formulário do app"></div>
+
+    <div class="marca" style="--x1:24; --y1:188; --x2:756; --y2:372"></div>
+    <div class="linha" style="--x:756; --y:280"></div>
+    <div class="rotulo" style="--y:280"><span class="num">1</span><div><b>Confira a data</b><small>Já vem com a data de hoje.</small></div></div>
+
+    <div class="marca" style="--x1:24; --y1:400; --x2:756; --y2:842"></div>
+    <div class="linha" style="--x:756; --y:621"></div>
+    <div class="rotulo" style="--y:621"><span class="num">2</span><div><b>Tire as duas fotos</b><small>Toque no quadro: a câmera abre.<br>Já tirou? Toque em Escolher da galeria.</small></div></div>
+
+    <div class="marca" style="--x1:24; --y1:908; --x2:756; --y2:1604"></div>
+    <div class="linha" style="--x:756; --y:1247"></div>
+    <div class="rotulo" style="--y:1247"><span class="num">3</span><div><b>Preencha o endereço</b><small>Logradouro, bairro e Nº.<br>Sem número? Escreva s/n.</small></div></div>
+  </div>
+
+  <p class="entre">Mais abaixo: material usado (só o que usou)</p>
+
+  <div class="anotada" style="margin-top: 0; --w: 84mm;">
+    <div class="tela tela--solta"><img src="imagens/salvar.png" alt="Botão Salvar"></div>
+    <div class="marca" style="--x1:30; --y1:36; --x2:750; --y2:160"></div>
+    <div class="linha" style="--x:750; --y:98"></div>
+    <div class="rotulo" style="--y:98"><span class="num">4</span><div><b>Toque em Salvar</b><small>O app envia sozinho. Sem internet, guarda e envia depois.</small></div></div>
+  </div>
+  <div class="rodape">1 de 4</div>
+</section>
+
+<!-- ========== 2. Acompanhar o envio ========== -->
+<section class="pagina">
+  <div class="zebra"></div>
+  <div class="topo"><img src="imagens/marca.png" alt="">Manutenção · guia do app</div>
+  <h1>Acompanhar o envio</h1>
+  <p class="sub">Na aba Fila.</p>
+
+  <div class="anotada" style="--w: 88mm;">
+    <div class="tela"><img src="imagens/fila_enviando.png" alt="Aba Fila com lançamentos sendo enviados e enviados"></div>
+
+    <div class="marca" style="--x1:500; --y1:16; --x2:766; --y2:106"></div>
+    <div class="linha" style="--x:766; --y:61"></div>
+    <div class="rotulo" style="--y:61"><span class="ponto"></span><div><b>Quantos faltam enviar</b><small>“Tudo enviado” = tudo chegou à planilha.</small></div></div>
+
+    <div class="marca" style="--x1:24; --y1:270; --x2:756; --y2:406"></div>
+    <div class="linha" style="--x:756; --y:338"></div>
+    <div class="rotulo" style="--y:338"><span class="ponto"></span><div><b>Enviar agora</b><small>Envia na hora. Enquanto envia, mostra “Enviando…”.</small></div></div>
+
+    <div class="marca" style="--x1:24; --y1:452; --x2:756; --y2:1004"></div>
+    <div class="linha" style="--x:756; --y:728"></div>
+    <div class="rotulo" style="--y:728"><span class="ponto"></span><div><b>Enviando e aguardando</b><small>Ainda estão só no celular.</small></div></div>
+
+    <div class="marca" style="--x1:24; --y1:1096; --x2:756; --y2:1548"></div>
+    <div class="linha" style="--x:756; --y:1326"></div>
+    <div class="rotulo" style="--y:1326"><span class="ponto"></span><div><b>Enviados</b><small>Já estão na planilha.</small></div></div>
+
+    <div class="marca" style="--x1:474; --y1:1580; --x2:700; --y2:1674"></div>
+    <div class="linha" style="--x:700; --y:1627"></div>
+    <div class="rotulo" style="--y:1627"><span class="ponto"></span><div><b>Aba Fila</b><small>O número mostra quantos faltam.</small></div></div>
+  </div>
+  <div class="rodape">2 de 4</div>
+</section>
+
+<!-- ========== 3. Lançamento com erro ========== -->
+<section class="pagina">
+  <div class="zebra"></div>
+  <div class="topo"><img src="imagens/marca.png" alt="">Manutenção · guia do app</div>
+  <h1>Lançamento com erro</h1>
+  <p class="sub">Aparece em vermelho na aba Fila. Os próximos esperam até você resolver.</p>
+
+  <div class="anotada" style="--w: 96mm;">
+    <div class="tela"><img src="imagens/fila_com_erro.png" alt="Aba Fila com um lançamento com erro"></div>
+
+    <div class="marca" style="--x1:24; --y1:270; --x2:756; --y2:502"></div>
+    <div class="linha" style="--x:756; --y:386"></div>
+    <div class="rotulo" style="--y:386"><span class="ponto"></span><div><b>A fila parou</b><small>Nada se perde: só espera.</small></div></div>
+
+    <div class="marca" style="--x1:24; --y1:690; --x2:756; --y2:786"></div>
+    <div class="linha" style="--x:756; --y:738"></div>
+    <div class="rotulo" style="--y:738"><span class="ponto"></span><div><b>O que está errado</b></div></div>
+
+    <div class="marca" style="--x1:24; --y1:812; --x2:374; --y2:884"></div>
+    <div class="linha" style="--x:374; --y:848"></div>
+    <div class="rotulo" style="--y:848"><span class="ponto"></span><div><b>Corrigir ou Apagar</b></div></div>
+  </div>
+
+  <div class="caixa" style="margin-top: 12mm;">
+    <b>O que fazer</b>
+    <ul class="passos">
+      <li><span class="num">1</span><span>Toque em <b>Corrigir</b>.</span></li>
+      <li><span class="num">2</span><span>Ajuste o que a mensagem pede.</span></li>
+      <li><span class="num">3</span><span>Toque em <b>Salvar</b>.</span></li>
+    </ul>
+    <p style="margin-top: 4mm; font-size: var(--t-pequeno); color: var(--texto-suave);">Use <b>Apagar</b> só se o lançamento foi feito por engano.</p>
+  </div>
+  <div class="rodape">3 de 4</div>
+</section>
+
+<!-- ========== 4. Cuidados ========== -->
+<section class="pagina">
+  <div class="zebra"></div>
+  <div class="topo"><img src="imagens/marca.png" alt="">Manutenção · guia do app</div>
+  <h1>Para não perder nenhum lançamento</h1>
+
+  <div class="regra">
+    <img src="imagens/topo_tudo_enviado.png" alt="Topo do app: Com internet, Tudo enviado">
+    <p>Só está seguro com “Tudo&nbsp;enviado”.<small>Até lá, o lançamento existe apenas no celular.</small></p>
+  </div>
+
+  <div class="cuidados">
+    <div class="sim">
+      <h2>Sempre</h2>
+      <ul>
+        <li>Chegou num lugar com internet? Abra o app e espere “Tudo enviado”.</li>
+        <li>Confira “Tudo enviado” antes de ir embora.</li>
+        <li>Deixe espaço livre no celular: pelo menos 2&nbsp;GB.</li>
+        <li>Abra o app pelo ícone Manutenção.</li>
+      </ul>
+    </div>
+    <div class="nao">
+      <h2>Nunca</h2>
+      <ul>
+        <li>Não desinstale o Chrome nem o app.</li>
+        <li>Não limpe os dados do Chrome.</li>
+        <li>Não use apps de limpeza do celular.</li>
+        <li>Não troque nem formate o celular com lançamentos aguardando.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="rodape">4 de 4</div>
+</section>
+
+</body>
+</html>

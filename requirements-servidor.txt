@@ -1,0 +1,5 @@
+# Servidor do gerador no AWS Lambda (relatorio/servidor.py, aws/publicar_lambda.sh). Não instala o
+# suporte a HEIC: o app de campo já envia as fotos em JPEG.
+-r requirements.txt
+flask>=3.0
+gunicorn>=22.0
