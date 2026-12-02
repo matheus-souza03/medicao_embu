@@ -32,7 +32,6 @@ const OUTROS_DO_CATALOGO = [
   ["Lâmpada vapor de sódio 150W", "un"],
   ["Lâmpada vapor de sódio 250W", "un"],
   ["Lâmpada vapor metálico 250W/220V", "un"],
-  ["Lâmpada LED 58W", "un"],
   ["Reator para lâmpada vapor metálico 250W", "un"],
   ["Reator para lâmpada vapor de sódio 150W/220V", "un"],
   ["Reator para lâmpada vapor de sódio 250W/220V", "un"],
@@ -90,7 +89,7 @@ test("catálogo de materiais: a ordem de CAMPOS, os tipos na ordem das opções 
   const catalogo = R.catalogoDeMateriais();
   assert.deepEqual(catalogo.map((item) => item.nome).slice(0, 5), [
     "Lâmpada vapor de sódio 70W", "Lâmpada vapor de sódio 150W", "Lâmpada vapor de sódio 250W",
-    "Lâmpada vapor metálico 250W/220V", "Lâmpada LED 58W",
+    "Lâmpada vapor metálico 250W/220V", "Reator para lâmpada vapor metálico 250W",
   ]);
   assert.deepEqual(catalogo.slice(-6).map((item) => [item.nome, item.unidade]), [
     ["Conector Perfurante", "un"],
@@ -100,7 +99,7 @@ test("catálogo de materiais: a ordem de CAMPOS, os tipos na ordem das opções 
     [RELE, "un"],
     ["Armação secundária pesada com um estribo e isolador roldana", "un"],
   ]);
-  assert.equal(catalogo.length, 18);
+  assert.equal(catalogo.length, 17);
   assert.ok(catalogo.some((item) => item.nome === "Reator para lâmpada vapor de sódio 70W/220V")); // não é mais 75W
   assert.deepEqual(catalogo.filter((item) => item.unidade === "m").map((item) => item.nome), [
     "Cabo de cobre PP 2 x 2,5 mm²", "Cabo de alumínio isolado 25 mm² – duplex",
@@ -169,7 +168,7 @@ test("arrumar a aba Entradas de hoje: nomes do app, UNID., colunas novas e os ou
 
   // Na planilha, a histórica passa a mostrar a QUANTIDADE (o total recebido até hoje).
   const naPlanilha = comoNaPlanilha(arrumada);
-  assert.deepEqual(naPlanilha.linhas.map((linha) => linha[3]), [104, 120, 100, 400, 240].concat(new Array(13).fill("")));
+  assert.deepEqual(naPlanilha.linhas.map((linha) => linha[3]), [104, 120, 100, 400, 240].concat(new Array(12).fill("")));
 });
 
 test("arrumar de novo não muda nada (abrir a janela outra vez não mexe na aba)", () => {
@@ -199,19 +198,19 @@ test("arrumar: colunas fora de ordem, título em outro jeito e coluna do escrit�
 test("arrumar: material com nome em outras maiúsculas vira o do app; fora do catálogo fica como está", () => {
   const cabecalho = CABECALHO_ENTRADAS;
   const linhas = [
-    ["lâmpada led 58w", "UN", 3, "", "", ""],
+    ["luminária led 58w", "UN", 3, "", "", ""],
     ["Poste de concreto", "", 2, "", "", ""],
     ["", "", "", "", "", ""],
     [RELE, "pç", 1, "", "", ""],
   ];
   const arrumada = R.arrumarEntradas(cabecalho, linhas, [FORMULA, "", "", ""]);
   assert.deepEqual(arrumada.linhas.slice(0, 4).map((linha) => linha.slice(0, 3)), [
-    ["Lâmpada LED 58W", "un", 3],
+    ["Luminária LED 58W", "un", 3],
     ["Poste de concreto", "", 2], // sem UNID. no catálogo: o escritório preenche
     ["", "", ""], // linha vazia no meio continua
     [RELE, "un", 1], // a unidade do catálogo vale
   ]);
-  assert.equal(arrumada.linhas.length, 4 + 16); // os outros 16 materiais do catálogo no fim
+  assert.equal(arrumada.linhas.length, 4 + 15); // os outros 15 materiais do catálogo no fim
 });
 
 test("histórica: o exemplo dos relés (recebe 20, usa 15, chegam mais 20, usa 10)", () => {
@@ -240,7 +239,7 @@ test("histórica: o exemplo dos relés (recebe 20, usa 15, chegam mais 20, usa 1
 test("histórica digitada à mão (a fórmula dá #REF!): vira o valor que o escritório quer e a célula fica vazia", () => {
   const aba = arrumarComoNaPlanilha({ cabecalho: CABECALHO_ENTRADAS, linhas: [[RELE, "un", 25, "", 5, 20]] });
   const k = aba.linhas.findIndex((linha) => linha[0] === RELE);
-  const linhaDoLed = aba.linhas.findIndex((linha) => linha[0] === "Lâmpada LED 58W");
+  const linhaDoLed = aba.linhas.findIndex((linha) => linha[0] === "Luminária LED 58W");
   // Alguém digitou 45 na histórica do LED: a fórmula da linha 2 não se expande e a coluna só mostra o digitado.
   aba.linhas[linhaDoLed][2] = 8;
   const linhas = aba.linhas.map((linha, i) => {
@@ -254,7 +253,7 @@ test("histórica digitada à mão (a fórmula dá #REF!): vira o valor que o esc
   assert.equal(arrumada.gravarFormula, true);
   assert.equal(arrumada.linhas[linhaDoLed][5], 37); // 45 − 8 + 0: a fórmula volta a dar 45
   assert.equal(arrumada.linhas[k][5], 20); // as outras linhas não mudam
-  assert.equal(historicaDe(comoNaPlanilha(arrumada), "Lâmpada LED 58W"), 45);
+  assert.equal(historicaDe(comoNaPlanilha(arrumada), "Luminária LED 58W"), 45);
   assert.equal(historicaDe(comoNaPlanilha(arrumada), RELE), 40);
 });
 
@@ -310,7 +309,7 @@ test("saldo: disponibilizado (QUANTIDADE), utilizado (soma dos serviços) e sald
   const aba = abaComQuantidades({ "LAMPADA DE 70W (UNIDADE)": 120, "CABO PP 2.5 (METROS)": 400, [RELE]: 240 });
   const servicos = [
     servico(2, [usou("Lâmpada vapor de sódio 70W", 1), usou("Cabo de cobre PP 2 x 2,5 mm²", 0.1, "m")]),
-    servico(3, [usou("Cabo de cobre PP 2 x 2,5 mm²", 0.2, "m"), usou("Lâmpada LED 58W", 3)]),
+    servico(3, [usou("Cabo de cobre PP 2 x 2,5 mm²", 0.2, "m"), usou("Luminária LED 58W", 3)]),
     servico(4, [usou("Lâmpada vapor de sódio 70W", null)]), // "—": não soma
   ];
   const resumo = R.resumoDeSaldo(aba, servicos);
@@ -320,10 +319,10 @@ test("saldo: disponibilizado (QUANTIDADE), utilizado (soma dos serviços) e sald
       ["Lâmpada vapor de sódio 70W", "un", 120, 1, 119, 2],
       ["Cabo de cobre PP 2 x 2,5 mm²", "m", 400, 0.3, 399.7, 3], // sem 0,30000000000000004
       [RELE, "un", 240, 0, 240, 4],
-      ["Lâmpada LED 58W", "un", 0, 3, -3, 8], // linha que a arrumação criou, com a QUANTIDADE em branco
+      ["Luminária LED 58W", "un", 0, 3, -3, 13], // linha que a arrumação criou, com a QUANTIDADE em branco
     ]
   );
-  assert.deepEqual(resumo.avisos, ['Sem entrada na aba "Entradas": Lâmpada LED 58W. O saldo fica negativo.']);
+  assert.deepEqual(resumo.avisos, ['Sem entrada na aba "Entradas": Luminária LED 58W. O saldo fica negativo.']);
   assert.deepEqual(resumo.bloqueios, []);
 });
 
@@ -414,7 +413,7 @@ test("ao fechar: material do saldo sem linha na aba ganha uma linha no fim; linh
   const depois = aplicar(aba, escritas);
   assert.equal(historicaDe(depois, "Lâmpada XPTO 100W"), 0);
   assert.equal(historicaDe(depois, "Fita isolante"), 3);
-  assert.deepEqual(linhaDoMaterial(depois, "Lâmpada LED 58W"), ["Lâmpada LED 58W", "un", "", "", "", ""]);
+  assert.deepEqual(linhaDoMaterial(depois, "Luminária LED 58W"), ["Luminária LED 58W", "un", "", "", "", ""]);
 });
 
 // ---------- Serviços ----------

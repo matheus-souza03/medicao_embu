@@ -131,7 +131,7 @@ test("abrir a janela arruma a aba Entradas de hoje: nomes do app, colunas, fórm
     [CABO, "m", 400, 400, "", ""],
     [RELE, "un", 240, 240, "", ""], // a histórica mostra a QUANTIDADE: o total recebido até hoje
   ]);
-  assert.equal(valores.length, 1 + 18); // os outros 13 materiais do catálogo no fim, com a QUANTIDADE em branco
+  assert.equal(valores.length, 1 + 17); // os outros 12 materiais do catálogo no fim, com a QUANTIDADE em branco
   assert.deepEqual(valores.at(-1), ["Armação secundária pesada com um estribo e isolador roldana", "un", "", "", "", ""]);
   assert.deepEqual(simples(entradas.formulas), { "2:4": '=ARRAYFORMULA(IF((A2:A="")+((C2:C="")*(F2:F="")),"",F2:F+C2:C-E2:E))' });
   assert.deepEqual([...entradas.ocultas], [5, 6]);
@@ -174,7 +174,7 @@ test("sem a aba Entradas, abrir a janela cria a aba com o catálogo; a aba \"ent
   const dados = abrirJanela(ambiente);
   const entradas = ambiente.entradas();
   assert.deepEqual(entradas.dados[0], CABECALHO_ENTRADAS);
-  assert.equal(entradas.getLastRow(), 19);
+  assert.equal(entradas.getLastRow(), 18);
   assert.equal(entradas.congeladas, 1);
   assert.equal(dados.lancamentos, 'A aba "Lançamentos" não tem lançamentos. Não há o que colocar no relatório.');
   assert.equal(dados.podeGerar, false);
@@ -189,12 +189,13 @@ test("sem a aba Entradas, abrir a janela cria a aba com o catálogo; a aba \"ent
 
 test("aba Entradas com colunas fora de ordem e uma do escritório: as colunas mudam de lugar com o que há nelas", () => {
   const ambiente = criarAmbiente();
-  const aba = ambiente.criarAba("Entradas", [["Obs", "QUANTIDADE", "MATERIAL"], ["chegou dia 10", 50, LED]]);
+  const LUMINARIA = "Luminária LED 58W"; // material do catálogo: a UNID. vem dele
+  const aba = ambiente.criarAba("Entradas", [["Obs", "QUANTIDADE", "MATERIAL"], ["chegou dia 10", 50, LUMINARIA]]);
   aba.notas["1:1"] = "coluna do escritório";
   aba.formatos["2:2"] = "#,##0";
   abrirJanela(ambiente);
   assert.deepEqual(aba.dados[0], ["MATERIAL", "UNID.", "QUANTIDADE", "QUANTIDADE HISTÓRICA", "Obs", "SALDO DO ÚLTIMO RELATÓRIO", "HISTÓRICA DO ÚLTIMO RELATÓRIO"]);
-  assert.deepEqual(valoresDe(aba)[1], [LED, "un", 50, 50, "chegou dia 10", "", ""]);
+  assert.deepEqual(valoresDe(aba)[1], [LUMINARIA, "un", 50, 50, "chegou dia 10", "", ""]);
   assert.equal(aba.notas["1:5"], "coluna do escritório"); // a nota foi junto com a coluna
   assert.equal(aba.formatos["2:3"], "#,##0"); // e o formato da QUANTIDADE também
   assert.deepEqual([...aba.ocultas].sort(), [6, 7]);
@@ -318,11 +319,11 @@ test("gerar: antes de chamar o gerador, confere o nome, a configuração, a aba 
   ambiente.propriedades.CHAVE_GERADOR = "chave-de-teste";
 
   ambiente.entradas().dados[3][2] = "cem"; // linha 4: QUANTIDADE que não é número
-  ambiente.entradas().dados.push(["CONECTOR (UNIDADE)", "un", 5]); // linha 20: repetido pelo apelido
+  ambiente.entradas().dados.push(["CONECTOR (UNIDADE)", "un", 5]); // linha 19: repetido pelo apelido
   const bloqueado = simples(ambiente.global.gerarRelatorio({ nome_arquivo: NOME }));
   assert.equal(
     bloqueado.erro,
-    'Corrija a aba "Entradas" e gere de novo. Material repetido na aba "Entradas": Conector Perfurante (linhas 4 e 20). Deixe uma linha só. ' +
+    'Corrija a aba "Entradas" e gere de novo. Material repetido na aba "Entradas": Conector Perfurante (linhas 4 e 19). Deixe uma linha só. ' +
       'Na aba "Entradas", linha 4: a QUANTIDADE "cem" não é um número.'
   );
   const dados = abrirJanela(ambiente);
