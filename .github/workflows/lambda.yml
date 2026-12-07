@@ -1,0 +1,137 @@
+name: CI/CD Lambda
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "relatorio/**"
+      - "aws/**"
+      - "tests/**"
+      - "apps_script/**"
+      - "requirements*.txt"
+      - "pytest.ini"
+      - ".github/workflows/lambda.yml"
+
+  push:
+    branches:
+      - main
+    paths:
+      - "relatorio/**"
+      - "aws/**"
+      - "tests/**"
+      - "apps_script/**"
+      - "requirements*.txt"
+      - "pytest.ini"
+      - ".github/workflows/lambda.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Testar e empacotar
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar dependências de desenvolvimento
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Executar testes Python
+        run: python -m pytest
+
+      - name: Executar testes do Apps Script
+        env:
+          PYTHON_GERADOR: python
+        run: node --test "apps_script/tests/*.test.js"
+
+      - name: Montar pacote da Lambda
+        run: bash aws/publicar_lambda.sh --pacote
+
+      - name: Guardar pacote para o deploy
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacote-lambda-embu
+          path: build/relatorio-gerador-embu.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Publicar na Lambda
+    needs: verificar
+
+    # PRs só verificam. A execução manual também precisa partir da main.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+    environment: lambda-producao
+
+    permissions:
+      contents: read
+      id-token: write
+
+    concurrency:
+      group: lambda-producao
+      cancel-in-progress: false
+
+    steps:
+      - name: Baixar o pacote verificado
+        uses: actions/download-artifact@v4
+        with:
+          name: pacote-lambda-embu
+          path: pacote
+
+      - name: Obter credenciais temporárias da AWS
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Atualizar o código da função
+        env:
+          FUNCAO: ${{ vars.LAMBDA_FUNCTION_NAME }}
+        run: |
+          aws lambda update-function-code \
+            --function-name "$FUNCAO" \
+            --zip-file fileb://pacote/relatorio-gerador-embu.zip \
+            --query '{FunctionName:FunctionName,CodeSha256:CodeSha256}' \
+            --output json
+
+          aws lambda wait function-updated-v2 \
+            --function-name "$FUNCAO"
+
+      - name: Verificar resposta do gerador
+        env:
+          URL: ${{ vars.LAMBDA_HEALTH_URL }}
+        run: |
+          curl --fail --silent --show-error \
+            --retry 5 \
+            --retry-delay 5 \
+            --retry-all-errors \
+            --max-time 30 \
+            "$URL" \
+            -o resposta.json
+
+          python -c '
+          import json
+          with open("resposta.json", encoding="utf-8") as arquivo:
+              resposta = json.load(arquivo)
+          assert resposta.get("ok") is True, resposta
+          assert resposta.get("servico") == "relatorio-embu", resposta
+          print("Gerador respondeu:", resposta)
+          '
