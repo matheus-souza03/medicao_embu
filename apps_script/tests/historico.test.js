@@ -10,6 +10,8 @@ const CABECALHO = ["MATERIAL", "UNID.", "QUANTIDADE DISPONÍVEL", "QUANTIDADE HI
   "Outra coluna", "Mais uma coluna", "QUANTIDADE HISTÓRICA UTILIZADA"];
 const simples = (valor) => JSON.parse(JSON.stringify(valor));
 const chave = (a, nome) => a.global.lerHistoricoMateriais().itens.find((m) => m.material === nome).chave;
+const pastaHistorico = (a) => a.relatorios().pastas.find((p) => p.nome === "Histórico de Materiais" && !p.isTrashed());
+const arquivosAtivos = (pasta) => pasta.arquivos.filter((a) => !a.isTrashed());
 
 function ambienteHistorico() {
   const a = criarAmbiente();
@@ -90,20 +92,99 @@ test("abrir e gerar histórico não mudam abas, fechamento nem relatório penden
   assert.equal(pedido.servicos, undefined);
   assert.match(resultado.baixar, /^https:\/\/drive.google.com\//);
   assert.equal(resultado.nome, "Total histórico.docx");
+  assert.equal(resultado.abrirPasta, pastaHistorico(a).getUrl());
+  assert.deepEqual(a.relatorios().pastas.map((p) => p.nome), ["Histórico de Materiais"]);
+  assert.deepEqual(arquivosAtivos(pastaHistorico(a)).map((f) => f.getName()), ["Total histórico.docx"]);
 });
 
-test("ao gerar relê Entradas e nomes repetidos não substituem documentos", () => {
+test("ao gerar relê Entradas e substitui o histórico anterior na mesma pasta, sem sufixo no nome", () => {
   const a = ambienteHistorico();
   const materiais = [a.global.dadosDoHistoricoMateriais().materiais[0].chave];
   a.entradas.dados[1][6] = 36;
   const pedido = { nome_arquivo: "Total", materiais };
   assert.equal(a.global.gerarHistoricoMateriais(pedido).ok, true);
   assert.equal(JSON.parse(a.pedidosGerador[0].params.payload).materiais[0].quantidade, 36);
+  const pasta = pastaHistorico(a);
+  const primeiro = arquivosAtivos(pasta)[0];
   const segundo = a.global.gerarHistoricoMateriais(pedido);
   assert.equal(segundo.ok, true);
-  assert.notEqual(segundo.nome, "Total.docx");
+  assert.equal(segundo.nome, "Total.docx");
+  assert.equal(segundo.abrirPasta, pasta.getUrl());
+  assert.equal(primeiro.isTrashed(), true);
+  assert.deepEqual(arquivosAtivos(pasta).map((f) => f.getName()), ["Total.docx"]);
+  assert.notEqual(arquivosAtivos(pasta)[0].getId(), primeiro.getId());
   a.entradas.dados[1][0] = "Material trocado";
   assert.match(a.global.gerarHistoricoMateriais(pedido).erro, /lista de materiais mudou/);
+});
+
+test("nome diferente substitui os DOCX anteriores somente na pasta Histórico de Materiais", () => {
+  const a = ambienteHistorico();
+  const relatorios = a.global.procurarPastaAoLado(a.planilha, "Relatórios", true);
+  const foto = relatorios.createFolder("Relatório fotográfico 1");
+  const docx = foto.createFile({ nome: "Relatório fotográfico 1.docx", tipo: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+  const saldo = foto.createFile({ nome: "Relatório fotográfico 1 - saldo de materiais.docx", tipo: docx.tipo });
+  const pasta = relatorios.createFolder("Histórico de Materiais");
+  const antigo = pasta.createFile({ nome: "Histórico antigo.docx", tipo: docx.tipo });
+  const outro = pasta.createFile({ nome: "Outro total.docx", tipo: docx.tipo });
+  const nota = pasta.createFile({ nome: "Anotações.txt", tipo: "text/plain" });
+  const pedido = { nome_arquivo: "Novo histórico", materiais: [chave(a, CABO)] };
+  const r = a.global.gerarHistoricoMateriais(pedido);
+  assert.equal(r.ok, true, r.erro);
+  assert.equal(r.nome, "Novo histórico.docx");
+  assert.equal(antigo.isTrashed(), true);
+  assert.equal(outro.isTrashed(), true);
+  assert.equal(nota.isTrashed(), false);
+  assert.equal(docx.isTrashed(), false);
+  assert.equal(saldo.isTrashed(), false);
+  assert.deepEqual(arquivosAtivos(pasta).map((f) => f.getName()), ["Anotações.txt", "Novo histórico.docx"]);
+  assert.deepEqual(relatorios.pastas.map((p) => p.nome), ["Relatório fotográfico 1", "Histórico de Materiais"]);
+});
+
+test("falha na geração ou gravação preserva o arquivo anterior", () => {
+  for (const falha of ["gerador", "drive"]) {
+    const a = ambienteHistorico();
+    const pedido = { nome_arquivo: "Total", materiais: [chave(a, RELE)] };
+    assert.equal(a.global.gerarHistoricoMateriais(pedido).ok, true);
+    const pasta = pastaHistorico(a);
+    const anterior = arquivosAtivos(pasta)[0];
+    if (falha === "gerador") a.gerador = () => ({ status: 500, texto: "{}" });
+    else pasta.createFile = () => { throw new Error("Falha ao salvar no Drive"); };
+    const r = a.global.gerarHistoricoMateriais(pedido);
+    assert.equal(r.ok, false);
+    assert.equal(anterior.isTrashed(), false);
+    assert.deepEqual(arquivosAtivos(pasta), [anterior]);
+  }
+});
+
+test("outro salvamento em andamento impede a troca e mantém o histórico anterior", () => {
+  const a = ambienteHistorico();
+  const pedido = { nome_arquivo: "Total", materiais: [chave(a, RELE)] };
+  assert.equal(a.global.gerarHistoricoMateriais(pedido).ok, true);
+  const anterior = arquivosAtivos(pastaHistorico(a))[0];
+  const gerador = a.gerador;
+  a.gerador = (...args) => { a.travaLivre = false; return gerador(...args); };
+  const r = a.global.gerarHistoricoMateriais(pedido);
+  assert.equal(r.ok, false);
+  assert.match(r.erro, /planilha está ocupada/);
+  assert.equal(anterior.isTrashed(), false);
+  assert.deepEqual(arquivosAtivos(pastaHistorico(a)), [anterior]);
+});
+
+test("não reutiliza uma pasta na lixeira e informa falha ao excluir o anterior", () => {
+  const a = ambienteHistorico();
+  const relatorios = a.global.procurarPastaAoLado(a.planilha, "Relatórios", true);
+  const apagada = relatorios.createFolder("Histórico de Materiais");
+  apagada.lixeira = true;
+  const pedido = { nome_arquivo: "Total", materiais: [chave(a, RELE)] };
+  assert.equal(a.global.gerarHistoricoMateriais(pedido).ok, true);
+  const pasta = pastaHistorico(a);
+  assert.notEqual(pasta, apagada);
+  const anterior = arquivosAtivos(pasta)[0];
+  anterior.setTrashed = () => { throw new Error("Sem permissão para excluir"); };
+  const r = a.global.gerarHistoricoMateriais(pedido);
+  assert.equal(r.ok, false);
+  assert.match(r.erro, /novo histórico foi salvo.*não foi possível/);
+  assert.equal(arquivosAtivos(pasta).length, 2);
 });
 
 test("células vazias e quantidades inválidas não viram zero", () => {

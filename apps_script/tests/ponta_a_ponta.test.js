@@ -110,12 +110,25 @@ test("histórico de materiais de ponta a ponta com o gerador de verdade", { skip
     }));
     assert.equal(resposta.ok, true, resposta.erro);
     assert.equal(retrato(), antes);
-    const arquivo = ambiente.relatorios().pastas[0].arquivos[0];
+    const pasta = ambiente.relatorios().pastas[0];
+    assert.equal(pasta.getName(), "Histórico de Materiais");
+    const arquivo = pasta.arquivos[0];
     assert.equal(arquivo.tipo, WORD);
     const texto = textoDoDocx(arquivo.bytes);
     assert.ok(texto.includes(`Material\nQuantidade histórica utilizada\nConector Perfurante\n36\n${CABO_COBRE}\n66\n${RELE}\n0`), texto);
     assert.ok(!texto.includes("Lâmpada vapor de sódio") && !texto.includes("Disponibilizado"));
     assert.ok(!texto.includes("01/11/2026") && !texto.includes("66 m"), texto);
+    entradas.dados[1][1] = 40;
+    const novo = simples(ambiente.global.gerarHistoricoMateriais({
+      nome_arquivo: "Total atualizado", materiais: ambiente.global.dadosDoHistoricoMateriais().materiais.map((m) => m.chave),
+    }));
+    assert.equal(novo.ok, true, novo.erro);
+    assert.equal(novo.abrirPasta, pasta.getUrl());
+    assert.equal(arquivo.isTrashed(), true);
+    const ativos = pasta.arquivos.filter((f) => !f.isTrashed());
+    assert.equal(ativos.length, 1);
+    assert.equal(ativos[0].getName(), "Total atualizado.docx");
+    assert.ok(textoDoDocx(ativos[0].bytes).includes("Conector Perfurante\n40"));
   } finally {
     gerador.processo.removeAllListeners("exit");
     gerador.processo.kill();

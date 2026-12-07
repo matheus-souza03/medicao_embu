@@ -1,6 +1,8 @@
 // Relatório independente dos valores de MATERIAL e QUANTIDADE HISTÓRICA UTILIZADA de Entradas.
 // Lê os resultados das células e salva um novo .docx, sem recalcular o consumo nem alterar a planilha.
 
+const NOME_PASTA_HISTORICO_MATERIAIS = "Histórico de Materiais";
+
 function abrirHistoricoMateriais() {
   const modelo = HtmlService.createTemplateFromFile("JanelaHistorico");
   modelo.dados = jsonParaScript(dadosDoHistoricoMateriais());
@@ -108,14 +110,42 @@ function gerarHistoricoMateriais(dados) {
       return { ok: false, erro: (corpo && typeof corpo.erro === "string" && corpo.erro) || "O gerador não devolveu o histórico. Confira se a nova versão foi publicada." };
     }
     const planilha = SpreadsheetApp.getActiveSpreadsheet();
-    const relatorios = procurarPastaAoLado(planilha, NOME_PASTA_RELATORIOS, true);
-    const base = nomeLivre(nome.valor, nomesNaPasta(relatorios));
-    const pasta = relatorios.createFolder(base);
-    const arquivo = pasta.createFile(Utilities.newBlob(Utilities.base64Decode(corpo.docx_base64), MIME_DOCX, `${base}.docx`));
-    return { ok: true, nome: arquivo.getName(), abrirPasta: pasta.getUrl(),
-      baixar: `https://drive.google.com/uc?export=download&id=${arquivo.getId()}` };
+    return salvarHistoricoMateriais(planilha, nome.valor, corpo.docx_base64);
   } catch (erro) {
     console.error(erro && erro.stack ? erro.stack : erro);
     return { ok: false, erro: `Não foi possível gerar o histórico: ${mensagemDe(erro)}` };
+  }
+}
+
+/** Pasta fixa com o último histórico. O anterior só vai para a lixeira depois de salvar o novo. */
+function salvarHistoricoMateriais(planilha, nome, docxBase64) {
+  const trava = LockService.getScriptLock();
+  // Serializa a gravação para duas gerações simultâneas não deixarem dois históricos ativos.
+  if (!trava.tryLock(0)) throw new Error("A planilha está ocupada. Tente gerar o histórico novamente em um minuto.");
+  try {
+    const relatorios = procurarPastaAoLado(planilha, NOME_PASTA_RELATORIOS, true);
+    const encontradas = relatorios.getFoldersByName(NOME_PASTA_HISTORICO_MATERIAIS);
+    let pasta = null;
+    while (encontradas.hasNext() && !pasta) {
+      const candidata = encontradas.next();
+      if (!candidata.isTrashed()) pasta = candidata;
+    }
+    if (!pasta) pasta = relatorios.createFolder(NOME_PASTA_HISTORICO_MATERIAIS);
+    const anteriores = [];
+    const arquivos = pasta.getFiles();
+    while (arquivos.hasNext()) {
+      const arquivo = arquivos.next();
+      if (!arquivo.isTrashed() && arquivo.getMimeType() === MIME_DOCX) anteriores.push(arquivo);
+    }
+    const arquivo = pasta.createFile(Utilities.newBlob(Utilities.base64Decode(docxBase64), MIME_DOCX, `${nome}.docx`));
+    try {
+      anteriores.forEach((anterior) => anterior.setTrashed(true));
+    } catch (erro) {
+      throw new Error("O novo histórico foi salvo, mas não foi possível enviar o anterior para a lixeira. Confira a pasta Histórico de Materiais.");
+    }
+    return { ok: true, nome: arquivo.getName(), abrirPasta: pasta.getUrl(),
+      baixar: `https://drive.google.com/uc?export=download&id=${arquivo.getId()}` };
+  } finally {
+    trava.releaseLock();
   }
 }

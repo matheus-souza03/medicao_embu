@@ -260,9 +260,13 @@ Para disponibilizar este relatório:
    Quem publica pelo clasp já terá esses arquivos incluídos.
 3. Salve e reabra a planilha para carregar o novo item do menu.
 
-O arquivo é salvo em uma nova pasta dentro de **Relatórios**, ao lado da planilha, com links para
-baixar e abrir a pasta. Gerar o histórico não fecha relatórios, não movimenta lançamentos, não altera
-Entradas e não substitui o relatório fotográfico pendente.
+O arquivo é salvo em **Relatórios > Histórico de Materiais**, com links para baixar e abrir a pasta.
+Essa pasta mantém somente o DOCX mais recente: a cada geração, os DOCX anteriores dessa pasta são
+enviados para a lixeira depois que o novo arquivo é salvo, mesmo que o nome escolhido seja diferente.
+Se a geração ou a gravação do novo arquivo falhar, o histórico anterior é preservado.
+Gerar o histórico não fecha relatórios, não movimenta lançamentos, não altera Entradas e não
+substitui o relatório fotográfico pendente. Os fotográficos e seus saldos continuam juntos em suas
+próprias subpastas de **Relatórios**, com o mesmo nome-base do arquivo fotográfico.
 
 ## O que o app recebe como resposta
 
