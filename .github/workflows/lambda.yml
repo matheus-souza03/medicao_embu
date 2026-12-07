@@ -96,7 +96,7 @@ jobs:
           name: pacote-lambda-embu
           path: pacote
 
-            - name: Conferir identidade OIDC
+      - name: Conferir identidade OIDC
         uses: actions/github-script@v7
         env:
           ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
