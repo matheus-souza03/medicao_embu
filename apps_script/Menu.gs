@@ -18,7 +18,10 @@ const MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingm
 const MENSAGEM_ENVIO_GRAVANDO = "Um envio do celular está sendo gravado agora. Nada foi alterado. Tente de novo em um minuto.";
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu("Relatório").addItem("Gerar relatório", "abrirRelatorio").addToUi();
+  SpreadsheetApp.getUi().createMenu("Relatório")
+    .addItem("Gerar relatório", "abrirRelatorio")
+    .addItem("Total de materiais usados", "abrirHistoricoMateriais")
+    .addToUi();
 }
 
 function abrirRelatorio() {

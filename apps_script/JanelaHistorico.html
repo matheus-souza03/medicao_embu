@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <base target="_top" />
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: #211261; font: 16px/1.5 system-ui, sans-serif; }
+    .faixa { height: 6px; background: repeating-linear-gradient(-45deg, #ffc844 0 12px, #211261 12px 24px); }
+    main { padding: 16px 24px 24px; }
+    h2 { font-size: 20px; margin: 8px 0 12px; }
+    p { margin: 0 0 16px; }
+    .detalhe { color: hsl(249 14% 36%); font-size: 14px; }
+    input[type="text"] { display: block; width: 100%; padding: 10px; margin: 6px 0 16px; border: 1px solid hsl(249 16% 62%); border-radius: 8px; font: inherit; }
+    fieldset { border: 1px solid hsl(249 16% 86%); border-radius: 10px; margin: 0 0 16px; padding: 12px; }
+    #lista { max-height: 340px; overflow-y: auto; }
+    .material { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; }
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: #211261; flex-shrink: 0; }
+    button, .botao { border: 0; border-radius: 8px; padding: 10px 16px; background: #211261; color: white; font: inherit; cursor: pointer; display: inline-block; text-decoration: none; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .secundario { background: hsl(249 60% 96%); color: #211261; }
+    .acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+    :focus-visible { outline: 3px solid #ffc844; outline-offset: 2px; }
+    #erro { background: hsl(4 90% 96%); color: hsl(4 72% 40%); padding: 12px; border-radius: 8px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="faixa"></div>
+  <main>
+    <h2>Total de materiais usados</h2>
+    <p class="detalhe">Soma os lançamentos atuais e os Lançamentos Antigos. Antes de gerar, confira se todos os técnicos enviaram os serviços do celular.</p>
+    <p id="erro" role="alert" hidden></p>
+    <form id="formulario">
+      <label for="nome">Nome do arquivo</label>
+      <input id="nome" type="text" maxlength="120" required />
+      <fieldset>
+        <legend>Materiais que entrarão no relatório</legend>
+        <label class="material"><input id="todos" type="checkbox" />Selecionar todos</label>
+        <div id="lista"></div>
+      </fieldset>
+      <div class="acoes">
+        <button id="gerar" type="submit">Gerar relatório</button>
+        <button class="secundario" type="button" onclick="google.script.host.close()">Cancelar</button>
+      </div>
+    </form>
+    <p id="estado" role="status" aria-live="polite"></p>
+    <div id="pronto" hidden>
+      <p id="arquivo"></p>
+      <div class="acoes">
+        <a id="baixar" class="botao" target="_blank" rel="noopener">Baixar relatório</a>
+        <a id="pasta" class="botao secundario" target="_blank" rel="noopener">Abrir pasta</a>
+      </div>
+    </div>
+  </main>
+  <script>
+    const dados = <?!= dados ?>;
+    const elemento = (id) => document.getElementById(id);
+    const escolhas = [];
+    function mostrarErro(texto) {
+      elemento("erro").textContent = texto || "";
+      elemento("erro").hidden = !texto;
+    }
+    function sincronizar() {
+      const marcadas = escolhas.filter((c) => c.checked).length;
+      elemento("todos").checked = escolhas.length > 0 && marcadas === escolhas.length;
+      elemento("todos").indeterminate = marcadas > 0 && marcadas < escolhas.length;
+      elemento("gerar").disabled = !marcadas;
+    }
+    elemento("nome").value = dados.nome || "Total de materiais usados";
+    (dados.materiais || []).forEach((material) => {
+      const linha = document.createElement("label");
+      linha.className = "material";
+      const caixa = document.createElement("input");
+      caixa.type = "checkbox";
+      caixa.value = material.chave;
+      caixa.addEventListener("change", sincronizar);
+      const texto = document.createElement("span");
+      texto.textContent = `${material.material} (${material.unidade}) — ${material.quantidade}`;
+      if (material.erro) {
+        const aviso = document.createElement("span");
+        aviso.className = "detalhe";
+        aviso.textContent = " — quantidade a conferir";
+        texto.appendChild(aviso);
+      }
+      linha.appendChild(caixa);
+      linha.appendChild(texto);
+      elemento("lista").appendChild(linha);
+      escolhas.push(caixa);
+    });
+    elemento("todos").addEventListener("change", () => {
+      escolhas.forEach((c) => { c.checked = elemento("todos").checked; });
+      sincronizar();
+    });
+    elemento("formulario").addEventListener("submit", (evento) => {
+      evento.preventDefault();
+      const materiais = escolhas.filter((c) => c.checked).map((c) => c.value);
+      if (!materiais.length) { mostrarErro("Escolha pelo menos um material."); return; }
+      mostrarErro("");
+      elemento("formulario").inert = true;
+      elemento("gerar").disabled = true;
+      elemento("estado").textContent = "Gerando relatório…";
+      const falhar = (texto) => {
+        elemento("formulario").inert = false;
+        elemento("estado").textContent = "";
+        sincronizar();
+        mostrarErro(texto);
+      };
+      google.script.run.withSuccessHandler((resposta) => {
+        if (!resposta || !resposta.ok) { falhar((resposta && resposta.erro) || "Não foi possível gerar o relatório."); return; }
+        elemento("formulario").hidden = true;
+        elemento("estado").textContent = "Relatório gerado.";
+        elemento("arquivo").textContent = resposta.nome;
+        elemento("baixar").href = resposta.baixar;
+        elemento("pasta").href = resposta.abrirPasta;
+        elemento("pronto").hidden = false;
+      }).withFailureHandler(() => falhar("A comunicação com a planilha falhou. Tente de novo."))
+        .gerarHistoricoMateriais({ nome_arquivo: elemento("nome").value, materiais: materiais });
+    });
+    sincronizar();
+    if (dados.erro) { mostrarErro(dados.erro); elemento("formulario").hidden = true; }
+  </script>
+</body>
+</html>

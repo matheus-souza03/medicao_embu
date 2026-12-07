@@ -85,6 +85,38 @@ const valoresDe = (aba) => aba.getDataRange().getValues(); // como o Planilhas m
 const linhaDe = (aba, material) => valoresDe(aba).find((linha) => linha[0] === material);
 const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
+test("histórico de materiais de ponta a ponta com o gerador de verdade", { skip: PYTHON ? false : "defina PYTHON_GERADOR para rodar" }, async () => {
+  const gerador = await iniciarGerador();
+  try {
+    const ambiente = criarAmbiente();
+    ambiente.propriedades.URL_GERADOR = gerador.url;
+    ambiente.propriedades.CHAVE_GERADOR = CHAVE;
+    const antigos = ambiente.global.obterPlanilhaAntigos(ambiente.planilha, true);
+    const abaAntiga = ambiente.global.obterAbaAntigos(antigos);
+    abaAntiga.getRange(1, 1, 2, 3).setValues([
+      ["ID", `${RELE} (QTD)`, "Data"], ["antigo", 10, "01/11/2026"],
+    ]);
+    ambiente.propriedades.PLANILHA_ANTIGOS_ID = antigos.getId();
+    assert.equal(ambiente.post(envio(1, SERVICOS[0])).ok, true);
+    ambiente.gerador = chamarComCurl;
+    const retrato = () => JSON.stringify([ambiente.aba().dados, abaAntiga.dados, ambiente.propriedadesDocumento]);
+    const antes = retrato();
+    const resposta = simples(ambiente.global.gerarHistoricoMateriais({
+      nome_arquivo: "Total histórico", materiais: [ambiente.global.normalizarMaterial(RELE)],
+    }));
+    assert.equal(resposta.ok, true, resposta.erro);
+    assert.equal(retrato(), antes);
+    const arquivo = ambiente.relatorios().pastas[0].arquivos[0];
+    assert.equal(arquivo.tipo, WORD);
+    const texto = textoDoDocx(arquivo.bytes);
+    assert.ok(texto.includes(`Material\nQuantidade histórica utilizada\n${RELE}\n11 un`), texto);
+    assert.ok(!texto.includes("Lâmpada vapor de sódio") && !texto.includes("Disponibilizado"));
+  } finally {
+    gerador.processo.removeAllListeners("exit");
+    gerador.processo.kill();
+  }
+});
+
 /** Os textos de um .docx salvo na pasta, lidos pelo Python do gerador (o .docx é um .zip). */
 function textoDoDocx(bytes) {
   const codigo =

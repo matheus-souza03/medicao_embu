@@ -112,7 +112,9 @@ function retrato(aba) {
 test("menu Relatório com o item Gerar relatório", () => {
   const ambiente = criarAmbiente();
   ambiente.global.onOpen();
-  assert.deepEqual(simples(ambiente.menus), [{ nome: "Relatório", itens: [["Gerar relatório", "abrirRelatorio"]] }]);
+  assert.deepEqual(simples(ambiente.menus), [{ nome: "Relatório", itens: [
+    ["Gerar relatório", "abrirRelatorio"], ["Total de materiais usados", "abrirHistoricoMateriais"],
+  ] }]);
 });
 
 test("abrir a janela arruma a aba Entradas de hoje: nomes do app, colunas, fórmula, ocultas e proteções", () => {

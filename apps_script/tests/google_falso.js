@@ -9,7 +9,7 @@ const vm = require("node:vm");
 process.env.TZ = "America/Sao_Paulo";
 
 const PASTA_SCRIPT = path.join(__dirname, "..");
-const ARQUIVOS_GS = ["Codigo.gs", "Logica.gs", "Relatorio.gs", "Menu.gs"];
+const ARQUIVOS_GS = ["Codigo.gs", "Logica.gs", "Relatorio.gs", "Menu.gs", "Historico.gs"];
 const { CABECALHO_ACESSOS } = require("../Logica.gs");
 
 // Celular de teste que já vem liberado na aba "Acessos" (no formato que o app mostra).

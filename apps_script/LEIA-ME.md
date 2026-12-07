@@ -235,6 +235,31 @@ Se um celular mandar de novo um lançamento que já foi para "Lançamentos Antig
 a resposta e tentou de novo), o script reconhece e não grava de novo. Por isso o `Codigo.gs` também
 mudou: publique a nova versão do app da Web (item 5, "Depois de mudar o código").
 
+## 8. Total de materiais usados
+
+O menu **Relatório > Total de materiais usados** gera um documento do Word independente. A janela
+permite escolher os materiais e o nome do arquivo. O documento mantém o layout, as cores, as fontes
+e o logo do saldo, com duas colunas: **Material** e **Quantidade histórica utilizada**. A unidade
+aparece junto da quantidade, por exemplo `3,75 m`.
+
+O total soma o consumo registrado na aba **Lançamentos** e na planilha **Lançamentos Antigos**,
+sem filtro de período. Lançamentos com o mesmo ID são contados uma vez. A coluna **QUANTIDADE
+HISTÓRICA** de Entradas não participa: ela mede recebimento, não consumo. Lançamentos sem quantidade
+válida para um material selecionado precisam ser corrigidos antes de gerar esse total.
+
+Para disponibilizar este relatório:
+
+1. Publique o gerador atualizado na Lambda, incluindo `relatorio/historico.py`. Ele acrescenta a rota
+   `POST /gerar-historico` e usa as mesmas propriedades `URL_GERADOR` e `CHAVE_GERADOR`.
+2. No Apps Script da planilha, acrescente o script [Historico.gs](Historico.gs) e o HTML
+   [JanelaHistorico.html](JanelaHistorico.html), e atualize [Menu.gs](Menu.gs).
+   Quem publica pelo clasp já terá esses arquivos incluídos.
+3. Salve e reabra a planilha para carregar o novo item do menu.
+
+O arquivo é salvo em uma nova pasta dentro de **Relatórios**, ao lado da planilha, com links para
+baixar e abrir a pasta. Gerar o histórico não fecha relatórios, não movimenta lançamentos, não altera
+Entradas e não substitui o relatório fotográfico pendente.
+
 ## O que o app recebe como resposta
 
 Para quem for mexer no app de campo:
