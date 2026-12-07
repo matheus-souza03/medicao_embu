@@ -239,13 +239,17 @@ mudou: publique a nova versão do app da Web (item 5, "Depois de mudar o código
 
 O menu **Relatório > Total de materiais usados** gera um documento do Word independente. A janela
 permite escolher os materiais e o nome do arquivo. O documento mantém o layout, as cores, as fontes
-e o logo do saldo, com duas colunas: **Material** e **Quantidade histórica utilizada**. A unidade
-aparece junto da quantidade, por exemplo `3,75 m`.
+e o logo do saldo, com duas colunas: **Material** e **Quantidade histórica utilizada**. As quantidades
+usam a formatação numérica brasileira, por exemplo `3,75`.
 
-O total soma o consumo registrado na aba **Lançamentos** e na planilha **Lançamentos Antigos**,
-sem filtro de período. Lançamentos com o mesmo ID são contados uma vez. A coluna **QUANTIDADE
-HISTÓRICA** de Entradas não participa: ela mede recebimento, não consumo. Lançamentos sem quantidade
-válida para um material selecionado precisam ser corrigidos antes de gerar esse total.
+O relatório copia os valores das colunas **MATERIAL** e **QUANTIDADE HISTÓRICA UTILIZADA** da aba
+**Entradas**, identificadas pelo título. Usa os resultados calculados das fórmulas e mantém os
+materiais na ordem da aba, inclusive os que têm quantidade zero. Ao gerar, relê esses valores para
+usar os dados atuais. Células vazias ou com erro em um material selecionado precisam ser corrigidas.
+
+As quantidades vêm somente dessa coluna de Entradas. O relatório não consulta Lançamentos nem
+Lançamentos Antigos, não soma consumos e não calcula novamente a diferença entre outras colunas.
+O documento contém o nome do material e a quantidade, sem acrescentar unidades ou período.
 
 Para disponibilizar este relatório:
 

@@ -29,7 +29,7 @@
   <div class="faixa"></div>
   <main>
     <h2>Total de materiais usados</h2>
-    <p class="detalhe">Soma os lançamentos atuais e os Lançamentos Antigos. Antes de gerar, confira se todos os técnicos enviaram os serviços do celular.</p>
+    <p class="detalhe">Mostra os valores de MATERIAL e QUANTIDADE HISTÓRICA UTILIZADA da aba Entradas. Escolha os materiais que entrarão no relatório.</p>
     <p id="erro" role="alert" hidden></p>
     <form id="formulario">
       <label for="nome">Nome do arquivo</label>
@@ -76,7 +76,7 @@
       caixa.value = material.chave;
       caixa.addEventListener("change", sincronizar);
       const texto = document.createElement("span");
-      texto.textContent = `${material.material} (${material.unidade}) — ${material.quantidade}`;
+      texto.textContent = `${material.material} — ${material.quantidade}`;
       if (material.erro) {
         const aviso = document.createElement("span");
         aviso.className = "detalhe";

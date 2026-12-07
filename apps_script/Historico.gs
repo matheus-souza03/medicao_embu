@@ -1,5 +1,5 @@
-// Relatório independente do consumo histórico. Só lê os lançamentos e salva um novo .docx;
-// não prepara Entradas, não fecha relatórios e não altera as propriedades de fechamento.
+// Relatório independente dos valores de MATERIAL e QUANTIDADE HISTÓRICA UTILIZADA de Entradas.
+// Lê os resultados das células e salva um novo .docx, sem recalcular o consumo nem alterar a planilha.
 
 function abrirHistoricoMateriais() {
   const modelo = HtmlService.createTemplateFromFile("JanelaHistorico");
@@ -13,7 +13,8 @@ function dadosDoHistoricoMateriais() {
     return {
       materiais: resumo.itens.map((item) => ({
         chave: item.chave, material: item.material, unidade: item.unidade,
-        quantidade: formatarNumero(item.quantidade), erro: item.erros.slice(0, 10).join(" "),
+        quantidade: item.erros.length ? "a conferir" : formatarNumero(item.quantidade),
+        erro: item.erros.slice(0, 10).join(" "),
       })),
       nome: "Total de materiais usados",
       erro: lerConfiguracaoGerador().erro || "",
@@ -23,88 +24,52 @@ function dadosDoHistoricoMateriais() {
   }
 }
 
-/** A mesma trava do fechamento evita ler uma linha enquanto ela muda de planilha. */
+/** Uma leitura em lote de Entradas; a trava evita ler durante uma atualização do saldo. */
 function lerHistoricoMateriais() {
   const trava = LockService.getScriptLock();
-  if (!trava.tryLock(ESPERA_TRAVA_MS)) throw new Error(MENSAGEM_ENVIO_GRAVANDO);
+  // A janela deve avisar se a planilha está ocupada, sem esperar até 30 segundos para abrir.
+  if (!trava.tryLock(0)) throw new Error(MENSAGEM_ENVIO_GRAVANDO);
   try {
     const planilha = SpreadsheetApp.getActiveSpreadsheet();
-    const antigos = obterPlanilhaAntigos(planilha, false);
-    if (!antigos && PropertiesService.getScriptProperties().getProperty(PROPRIEDADE_PLANILHA_ANTIGOS)) {
-      throw new Error('A planilha "Lançamentos Antigos" não está acessível. Confira o acesso antes de gerar o total.');
-    }
-    const fontes = [];
-    [antigos, planilha].filter(Boolean).forEach((origem) => {
-      const aba = origem.getSheetByName(NOME_ABA);
-      if (!aba) {
-        if (origem === antigos) throw new Error('A aba "Lançamentos" não foi encontrada em "Lançamentos Antigos".');
-        return;
-      }
-      fontes.push({ nome: origem === antigos ? NOME_PLANILHA_ANTIGOS : NOME_ABA,
-        cabecalho: lerLinhaDoCabecalho(aba), linhas: lerLinhas(aba, aba.getLastRow()) });
-    });
-    return resumirHistoricoMateriais(fontes, (data) => Utilities.formatDate(data, planilha.getSpreadsheetTimeZone(), "dd/MM/yyyy"));
+    const aba = planilha.getSheetByName("Entradas");
+    if (!aba) throw new Error('A aba "Entradas" não foi encontrada.');
+    // getValues devolve os resultados calculados das fórmulas, inclusive zero.
+    const tabela = aba.getDataRange().getValues();
+    return materiaisHistoricosDeEntradas(tabela[0], tabela.slice(1));
   } finally {
     trava.releaseLock();
   }
 }
 
-/** Soma só consumo registrado, nunca a QUANTIDADE HISTÓRICA de Entradas (que é recebimento). */
-function resumirHistoricoMateriais(fontes, formatarData) {
-  formatarData = formatarData || textoDaCelula;
-  const itens = new Map();
-  const catalogo = new Map(catalogoDeMateriais().map((m) => [normalizarMaterial(m.nome), m]));
-  const adicionar = (nome, unidade) => {
-    const material = nomeDoMaterial(nome);
-    const chave = normalizarMaterial(material);
-    const conhecido = catalogo.get(chave);
-    if (!itens.has(chave)) itens.set(chave, {
-      chave: chave, material: conhecido ? conhecido.nome : material,
-      unidade: (conhecido && conhecido.unidade) || unidade || "un", quantidade: 0, erros: [],
-    });
-    return itens.get(chave);
+/** Copia as duas colunas pelo título, preservando a ordem e os nomes das linhas de Entradas. */
+function materiaisHistoricosDeEntradas(cabecalho, linhas) {
+  const titulos = (cabecalho || []).map(tituloEntradas);
+  const coluna = (titulo) => {
+    const posicao = titulos.indexOf(tituloEntradas(titulo));
+    if (posicao < 0) throw new Error(`A coluna "${titulo}" não foi encontrada na aba "Entradas".`);
+    if (titulos.lastIndexOf(tituloEntradas(titulo)) !== posicao) {
+      throw new Error(`A coluna "${titulo}" está repetida na aba "Entradas".`);
+    }
+    return posicao;
   };
-  catalogo.forEach((m) => adicionar(m.nome, m.unidade));
-  const vistos = new Set();
-  const datas = [];
-  let lancamentos = 0;
-  fontes.forEach((fonte) => {
-    const indices = posicoesColunas(fonte.cabecalho).indices;
-    fonte.linhas.forEach((linha, k) => {
-      if (linhaVazia(linha)) return;
-      const valor = (chave) => indices[chave] === undefined ? "" : linha[indices[chave]];
-      // No caso de uma cópia remanescente nas duas planilhas, o ID garante contagem única.
-      const id = textoDaCelula(valor("id"));
-      if (id && vistos.has(id)) return;
-      if (id) vistos.add(id);
-      lancamentos++;
-      const data = valor("data");
-      const texto = ehData(data) && !isNaN(data.getTime()) ? formatarData(data) : textoDaCelula(data);
-      const dia = chaveDoDia(texto);
-      if (dia) datas.push({ dia: dia, texto: texto });
-      camposDeQuantidade().forEach((campo) => {
-        const quantidade = numeroDaCelula(valor(campo.campo.chave));
-        const tipo = campo.tipo ? textoDaCelula(valor(campo.tipo.chave)) : "";
-        if (quantidade === null && !tipo) return;
-        if (campo.tipo && !tipo) {
-          if (quantidade === 0) return;
-          throw new Error(`${fonte.nome}, linha ${k + PRIMEIRA_LINHA_DADOS}: informe o tipo de ${campo.tipo.coluna}.`);
-        }
-        const nome = campo.tipo ? tipo : nomeSemParentese(campo.campo.coluna);
-        const item = adicionar(nome, campo.unidade);
-        if (quantidade === null || Number.isNaN(quantidade)) {
-          item.erros.push(`${fonte.nome}, linha ${k + PRIMEIRA_LINHA_DADOS}: confira a quantidade de ${item.material}.`);
-        } else {
-          item.quantidade += quantidade;
-        }
-      });
+  const material = coluna("MATERIAL");
+  const utilizada = coluna("QUANTIDADE HISTÓRICA UTILIZADA");
+  const itens = [];
+  (linhas || []).forEach((linha, i) => {
+    const nome = textoDaCelula(linha[material]);
+    if (!nome) return;
+    const quantidade = numeroDaCelula(linha[utilizada]);
+    const erros = [];
+    if (quantidade === null || Number.isNaN(quantidade)) {
+      erros.push(`Entradas, linha ${i + PRIMEIRA_LINHA_DADOS}: confira a QUANTIDADE HISTÓRICA UTILIZADA de ${nome}.`);
+    }
+    itens.push({
+      // Linhas repetidas permanecem separadas; o relatório não soma nem troca os nomes da aba.
+      chave: `${i + PRIMEIRA_LINHA_DADOS}:${normalizarMaterial(nome)}`,
+      material: nome, unidade: "", quantidade: quantidade, erros: erros,
     });
   });
-  datas.sort((a, b) => a.dia.localeCompare(b.dia));
-  const lista = Array.from(itens.values());
-  lista.forEach((item) => { item.quantidade = arredondar(item.quantidade); });
-  return { itens: lista, lancamentos: lancamentos,
-    periodo: { inicio: datas.length ? datas[0].texto : "", fim: datas.length ? datas[datas.length - 1].texto : "" } };
+  return { itens: itens };
 }
 
 function gerarHistoricoMateriais(dados) {
@@ -117,15 +82,15 @@ function gerarHistoricoMateriais(dados) {
     }
     const gerador = lerConfiguracaoGerador();
     if (gerador.erro) return { ok: false, erro: gerador.erro };
-    // Releitura ao gerar: a janela pode ter ficado aberta enquanto chegaram lançamentos.
+    // Releitura ao gerar: usa os valores atuais de Entradas, mesmo com a janela aberta há algum tempo.
     const resumo = lerHistoricoMateriais();
-    if (!resumo.lancamentos) return { ok: false, erro: "Ainda não há lançamentos para gerar o histórico." };
+    if (!resumo.itens.length) return { ok: false, erro: 'A aba "Entradas" não tem materiais para gerar o relatório.' };
     const chaves = new Set(selecionados);
     const materiais = resumo.itens.filter((item) => chaves.has(item.chave));
     if (materiais.length !== chaves.size) return { ok: false, erro: "A lista de materiais mudou. Feche a janela e abra de novo." };
     const erros = materiais.flatMap((item) => item.erros);
     if (erros.length) return { ok: false, erro: erros.slice(0, 10).join(" ") };
-    const pedido = { nome_arquivo: nome.valor, cidade: CIDADE_DO_RELATORIO, periodo: resumo.periodo,
+    const pedido = { nome_arquivo: nome.valor, cidade: CIDADE_DO_RELATORIO, periodo: { inicio: "", fim: "" },
       materiais: materiais.map((item) => ({ material: item.material, unidade: item.unidade, quantidade: item.quantidade })) };
     let resposta;
     try {

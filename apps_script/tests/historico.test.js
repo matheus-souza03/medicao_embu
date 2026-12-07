@@ -6,52 +6,73 @@ const { criarAmbiente, DOCX_FALSO } = require("./google_falso.js");
 const RELE = "Relé fotoelétrico com capacidade de 1000W";
 const CABO = "Cabo de cobre PP 2 x 2,5 mm²";
 const LED = "Lâmpada LED 58W";
-const CABECALHO = ["ID", "Data", `${RELE} (QTD)`, "Cabo", "Cabo (metros)", "Lâmpada", "Lâmpada (QTD)"];
+const CABECALHO = ["MATERIAL", "UNID.", "QUANTIDADE DISPONÍVEL", "QUANTIDADE HISTÓRICA DISPONIBILIZADA",
+  "Outra coluna", "Mais uma coluna", "QUANTIDADE HISTÓRICA UTILIZADA"];
 const simples = (valor) => JSON.parse(JSON.stringify(valor));
-const chave = (a, nome) => a.global.normalizarMaterial(nome);
+const chave = (a, nome) => a.global.lerHistoricoMateriais().itens.find((m) => m.material === nome).chave;
 
 function ambienteHistorico() {
   const a = criarAmbiente();
-  a.criarAba("Lançamentos", [CABECALHO, ["novo", "07/12/2026", 2, CABO, "2,5", LED, 1]]);
-  // Total recebido propositalmente diferente do usado: o histórico não pode somar Entradas.
-  a.criarAba("Entradas", [["MATERIAL", "QUANTIDADE", "QUANTIDADE HISTÓRICA"], [RELE, 900, 1000]]);
-  const antigos = a.global.obterPlanilhaAntigos(a.planilha, true);
-  const aba = a.global.obterAbaAntigos(antigos);
-  // Nome antigo do cabo e uma cópia remanescente da linha atual (mesmo ID).
-  aba.dados = [CABECALHO, ["antigo", "01/11/2026", 3, "CABO PP 2.5 (METROS)", "1,25", "", ""],
-    ["novo", "07/12/2026", 2, CABO, "2,5", LED, 1]];
-  a.propriedades.PLANILHA_ANTIGOS_ID = antigos.getId();
+  // Os disponíveis e os lançamentos discordam de G: o relatório deve copiar somente A e G.
+  a.entradas = a.criarAba("Entradas", [CABECALHO,
+    [RELE, "un", 900, 1000, "", "", 5],
+    [CABO, "m", 100, 200, "", "", 3.75],
+    [LED, "un", 10, 20, "", "", 0],
+  ]);
+  a.criarAba("Lançamentos", [["Data", `${RELE} (QTD)`], ["01/11/2026", 99999]]);
+  a.propriedades.PLANILHA_ANTIGOS_ID = "historico-sem-acesso";
   a.propriedadesDocumento.RELATORIO_PENDENTE = '{"nome":"Fotográfico pendente"}';
   a.propriedadesDocumento.ULTIMO_RELATORIO = '{"nome":"Fotográfico anterior"}';
   a.gerador = () => ({ status: 200, texto: JSON.stringify({ ok: true, docx_base64: DOCX_FALSO.toString("base64") }) });
-  a.antigos = antigos;
   return a;
 }
 
-test("histórico soma antigos e atuais uma vez por ID, com nomes antigos e quantidades decimais", () => {
+test("histórico usa somente os valores de MATERIAL e QUANTIDADE HISTÓRICA UTILIZADA de Entradas", () => {
   const a = ambienteHistorico();
+  a.global.obterPlanilhaAntigos = () => assert.fail("Não deve consultar Lançamentos Antigos");
+  a.planilha.getSpreadsheetTimeZone = () => assert.fail("Não deve procurar datas nos lançamentos");
+  const pegarAba = a.planilha.getSheetByName.bind(a.planilha);
+  a.planilha.getSheetByName = (nome) => {
+    assert.equal(nome, "Entradas");
+    return pegarAba(nome);
+  };
+  let leituras = 0;
+  const ler = a.entradas.getDataRange.bind(a.entradas);
+  a.entradas.getDataRange = () => { leituras++; return ler(); };
   const resumo = simples(a.global.lerHistoricoMateriais());
-  assert.equal(resumo.lancamentos, 2);
-  assert.equal(resumo.itens.find((m) => m.material === RELE).quantidade, 5);
-  assert.equal(resumo.itens.find((m) => m.material === CABO).quantidade, 3.75);
-  assert.equal(resumo.itens.find((m) => m.material === LED).quantidade, 1);
-  assert.deepEqual(resumo.periodo, { inicio: "01/11/2026", fim: "07/12/2026" });
+  assert.deepEqual(resumo.itens.map((m) => [m.material, m.quantidade, m.unidade]), [
+    [RELE, 5, ""], [CABO, 3.75, ""], [LED, 0, ""],
+  ]);
+  assert.equal(leituras, 1);
+  assert.equal(resumo.periodo, undefined);
 });
 
-test("histórico interpreta as colunas pelo nome, preserva linhas sem ID e inclui materiais antigos fora do catálogo", () => {
+test("identifica colunas pelo título, preserva nomes, ordem e linhas repetidas sem somar", () => {
   const a = criarAmbiente();
-  const resumo = simples(a.global.resumirHistoricoMateriais([
-    { nome: "Antigos", cabecalho: ["Cabo (metros)", "Data", "Cabo"], linhas: [[1.1, "01/11/2026", "Cabo antigo"], [2.2, "02/11/2026", "Cabo antigo"]] },
-    { nome: "Atuais", cabecalho: ["Cabo", "Cabo (metros)"], linhas: [["Cabo antigo", "3,3"]] },
-  ]));
-  assert.equal(resumo.itens.find((m) => m.material === "Cabo antigo").quantidade, 6.6);
-  assert.equal(resumo.lancamentos, 3);
+  const resumo = simples(a.global.materiaisHistoricosDeEntradas(
+    ["Quantidade histórica utilizada", "Ignorada", "Material"],
+    [[66, 999, "CABO PP 2.5 (METROS)"], ["2,5", 999, "Cabo antigo"],
+      [3, 999, "Cabo antigo"], [0, 999, "Material fora do catálogo"], [8, 999, ""]],
+  ));
+  assert.deepEqual(resumo.itens.map((m) => [m.material, m.quantidade]), [
+    ["CABO PP 2.5 (METROS)", 66], ["Cabo antigo", 2.5], ["Cabo antigo", 3], ["Material fora do catálogo", 0],
+  ]);
+  assert.equal(new Set(resumo.itens.map((m) => m.chave)).size, 4);
+});
+
+test("lê o resultado numérico da fórmula e preserva zero e valores negativos", () => {
+  const a = ambienteHistorico();
+  a.entradas.getRange(2, 7).setFormula("=D2-C2");
+  // Resultados representa o valor que getValues recebe de uma fórmula calculada pelo Google.
+  a.entradas.resultados["2:7"] = 36;
+  a.entradas.dados[2][6] = -1.25;
+  assert.deepEqual(simples(a.global.lerHistoricoMateriais()).itens.map((m) => m.quantidade), [36, -1.25, 0]);
 });
 
 test("abrir e gerar histórico não mudam abas, fechamento nem relatório pendente; só enviam os selecionados", () => {
   const a = ambienteHistorico();
   const retrato = () => JSON.stringify({
-    abas: a.planilha.abas, antigos: a.antigos.abas, propriedades: a.propriedades, documento: a.propriedadesDocumento,
+    abas: a.planilha.abas, propriedades: a.propriedades, documento: a.propriedadesDocumento,
   });
   const antes = retrato();
   a.global.abrirHistoricoMateriais();
@@ -64,44 +85,63 @@ test("abrir e gerar histórico não mudam abas, fechamento nem relatório penden
   assert.equal(chamada.url, "https://gerador.exemplo/gerar-historico");
   assert.equal(chamada.params.headers["X-Chave"], "chave-de-teste");
   const pedido = JSON.parse(chamada.params.payload);
-  assert.deepEqual(pedido.materiais, [{ material: CABO, unidade: "m", quantidade: 3.75 }]);
+  assert.deepEqual(pedido.materiais, [{ material: CABO, unidade: "", quantidade: 3.75 }]);
+  assert.deepEqual(pedido.periodo, { inicio: "", fim: "" });
   assert.equal(pedido.servicos, undefined);
   assert.match(resultado.baixar, /^https:\/\/drive.google.com\//);
   assert.equal(resultado.nome, "Total histórico.docx");
 });
 
-test("ao gerar relê os lançamentos e nomes repetidos não substituem documentos", () => {
+test("ao gerar relê Entradas e nomes repetidos não substituem documentos", () => {
   const a = ambienteHistorico();
-  a.global.dadosDoHistoricoMateriais();
-  a.aba().dados.push(["mais-um", "08/12/2026", 4, "", "", "", ""]);
-  const pedido = { nome_arquivo: "Total", materiais: [chave(a, RELE)] };
+  const materiais = [a.global.dadosDoHistoricoMateriais().materiais[0].chave];
+  a.entradas.dados[1][6] = 36;
+  const pedido = { nome_arquivo: "Total", materiais };
   assert.equal(a.global.gerarHistoricoMateriais(pedido).ok, true);
-  assert.equal(JSON.parse(a.pedidosGerador[0].params.payload).materiais[0].quantidade, 9);
+  assert.equal(JSON.parse(a.pedidosGerador[0].params.payload).materiais[0].quantidade, 36);
   const segundo = a.global.gerarHistoricoMateriais(pedido);
   assert.equal(segundo.ok, true);
   assert.notEqual(segundo.nome, "Total.docx");
+  a.entradas.dados[1][0] = "Material trocado";
+  assert.match(a.global.gerarHistoricoMateriais(pedido).erro, /lista de materiais mudou/);
 });
 
-test("exige uma seleção válida e impede total incompleto de material com quantidade inválida", () => {
+test("células vazias e quantidades inválidas não viram zero", () => {
+  for (const valor of ["", "#REF!", "#VALUE!", "texto", null]) {
+    const a = ambienteHistorico();
+    a.entradas.dados[1][6] = valor;
+    const dados = a.global.dadosDoHistoricoMateriais();
+    assert.equal(dados.materiais[0].quantidade, "a conferir");
+    const r = a.global.gerarHistoricoMateriais({ nome_arquivo: "Total", materiais: [dados.materiais[0].chave] });
+    assert.equal(r.ok, false);
+    assert.match(r.erro, /Entradas, linha 2.*QUANTIDADE HISTÓRICA UTILIZADA/);
+    assert.equal(a.pedidosGerador.length, 0);
+    // Um erro em outra linha não impede gerar o material válido selecionado.
+    assert.equal(a.global.gerarHistoricoMateriais({ nome_arquivo: "Total", materiais: [chave(a, CABO)] }).ok, true);
+  }
+});
+
+test("colunas ausentes ou repetidas e aba ausente produzem erros claros", () => {
+  const a = criarAmbiente();
+  assert.match(a.global.dadosDoHistoricoMateriais().erro, /aba "Entradas" não foi encontrada/);
+  for (const titulos of [["MATERIAL", "QUANTIDADE HISTÓRICA DISPONIBILIZADA"],
+    ["QUANTIDADE HISTÓRICA UTILIZADA"], ["MATERIAL", "MATERIAL", "QUANTIDADE HISTÓRICA UTILIZADA"]]) {
+    assert.throws(() => a.global.materiaisHistoricosDeEntradas(titulos, []), /coluna/);
+  }
+});
+
+test("exige seleção válida e materiais na aba; com trava ocupada avisa sem esperar", () => {
   const a = ambienteHistorico();
-  a.aba().dados.push(["erro", "08/12/2026", "texto", "", "", "", ""]);
   for (const materiais of [[], ["inexistente"], [null]]) {
     assert.equal(a.global.gerarHistoricoMateriais({ nome_arquivo: "Total", materiais }).ok, false);
   }
-  assert.match(a.global.gerarHistoricoMateriais({ nome_arquivo: "Total", materiais: [chave(a, RELE)] }).erro, /confira a quantidade/);
-  assert.equal(a.pedidosGerador.length, 0);
-  // Um erro de relé não impede gerar o total correto do cabo.
-  assert.equal(a.global.gerarHistoricoMateriais({ nome_arquivo: "Total", materiais: [chave(a, CABO)] }).ok, true);
-});
-
-test("sem arquivo antigo, usa atuais; histórico inacessível ou planilha ocupada não produz total parcial", () => {
-  const a = criarAmbiente();
-  a.criarAba("Lançamentos", [CABECALHO, ["novo", "07/12/2026", 2, "", "", "", ""]]);
-  assert.equal(a.global.lerHistoricoMateriais().lancamentos, 1);
-  a.propriedades.PLANILHA_ANTIGOS_ID = "apagado";
-  assert.match(a.global.dadosDoHistoricoMateriais().erro, /não está acessível/);
-  delete a.propriedades.PLANILHA_ANTIGOS_ID;
-  a.travaLivre = false;
+  const material = chave(a, RELE);
+  a.entradas.dados = [CABECALHO];
+  assert.match(a.global.gerarHistoricoMateriais({ nome_arquivo: "Total", materiais: [material] }).erro, /não tem materiais/);
+  a.global.LockService.getScriptLock = () => ({
+    tryLock(espera) { assert.equal(espera, 0); return false; },
+    releaseLock() { assert.fail("Não adquiriu a trava"); },
+  });
   assert.match(a.global.dadosDoHistoricoMateriais().erro, /envio do celular/);
 });
 
@@ -135,6 +175,9 @@ test("janela envia somente a seleção, permite marcar todos e mostra o resultad
     document: { getElementById: (id) => elementos[id], createElement: criar }, google: { script: { run } },
   });
   assert.equal(elementos.gerar.disabled, true);
+  assert.equal(elementos.lista.filhos.length, 3);
+  const linha = elementos.lista.filhos.find((l) => l.filhos[0].value === chave(a, CABO));
+  assert.equal(linha.filhos[1].textContent, `${CABO} — 3,75`);
   const caixa = elementos.lista.filhos.find((l) => l.filhos[0].value === chave(a, CABO)).filhos[0];
   caixa.checked = true;
   caixa.eventos.change();

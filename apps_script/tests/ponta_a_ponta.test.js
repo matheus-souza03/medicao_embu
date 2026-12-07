@@ -98,19 +98,24 @@ test("histórico de materiais de ponta a ponta com o gerador de verdade", { skip
     ]);
     ambiente.propriedades.PLANILHA_ANTIGOS_ID = antigos.getId();
     assert.equal(ambiente.post(envio(1, SERVICOS[0])).ok, true);
+    const entradas = ambiente.criarAba("Entradas", [
+      ["MATERIAL", "QUANTIDADE HISTÓRICA UTILIZADA"],
+      ["Conector Perfurante", 36], [CABO_COBRE, 66], [RELE, 0],
+    ]);
     ambiente.gerador = chamarComCurl;
-    const retrato = () => JSON.stringify([ambiente.aba().dados, abaAntiga.dados, ambiente.propriedadesDocumento]);
+    const retrato = () => JSON.stringify([ambiente.aba().dados, abaAntiga.dados, entradas.dados, ambiente.propriedadesDocumento]);
     const antes = retrato();
     const resposta = simples(ambiente.global.gerarHistoricoMateriais({
-      nome_arquivo: "Total histórico", materiais: [ambiente.global.normalizarMaterial(RELE)],
+      nome_arquivo: "Total histórico", materiais: ambiente.global.dadosDoHistoricoMateriais().materiais.map((m) => m.chave),
     }));
     assert.equal(resposta.ok, true, resposta.erro);
     assert.equal(retrato(), antes);
     const arquivo = ambiente.relatorios().pastas[0].arquivos[0];
     assert.equal(arquivo.tipo, WORD);
     const texto = textoDoDocx(arquivo.bytes);
-    assert.ok(texto.includes(`Material\nQuantidade histórica utilizada\n${RELE}\n11 un`), texto);
+    assert.ok(texto.includes(`Material\nQuantidade histórica utilizada\nConector Perfurante\n36\n${CABO_COBRE}\n66\n${RELE}\n0`), texto);
     assert.ok(!texto.includes("Lâmpada vapor de sódio") && !texto.includes("Disponibilizado"));
+    assert.ok(!texto.includes("01/11/2026") && !texto.includes("66 m"), texto);
   } finally {
     gerador.processo.removeAllListeners("exit");
     gerador.processo.kill();
