@@ -7,9 +7,6 @@ on:
     paths:
       - "relatorio/**"
       - "aws/**"
-      - "tests/**"
-      - "apps_script/**"
-      - "requirements*.txt"
       - "pytest.ini"
       - ".github/workflows/lambda.yml"
 
@@ -19,9 +16,6 @@ on:
     paths:
       - "relatorio/**"
       - "aws/**"
-      - "tests/**"
-      - "apps_script/**"
-      - "requirements*.txt"
       - "pytest.ini"
       - ".github/workflows/lambda.yml"
 

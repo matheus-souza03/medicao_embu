@@ -114,6 +114,7 @@ test("menu Relatório com o item Gerar relatório", () => {
   ambiente.global.onOpen();
   assert.deepEqual(simples(ambiente.menus), [{ nome: "Relatório", itens: [
     ["Gerar relatório", "abrirRelatorio"], ["Total de materiais usados", "abrirHistoricoMateriais"],
+    ["Relatório diário de materiais", "abrirRelatorioDiario"],
   ] }]);
 });
 

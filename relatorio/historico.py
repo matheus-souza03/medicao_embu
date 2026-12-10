@@ -69,13 +69,18 @@ def ler_pedido_historico(corpo: object) -> PedidoHistorico:
 
 
 def gerar_historico(pedido: PedidoHistorico) -> bytes:
+    return gerar_tabela_materiais(pedido, "Total de materiais usados", "Quantidade histórica utilizada")
+
+
+def gerar_tabela_materiais(pedido: PedidoHistorico, titulo: str, coluna_quantidade: str) -> bytes:
+    """Tabela de duas colunas com o mesmo layout do saldo de materiais."""
     subtitulo = estilo.subtitulo_da_capa(pedido.cidade, pedido.inicio, pedido.fim)
     arquivo = estilo._novo_arquivo(pedido.nome_arquivo, subtitulo, capa_sem_cabecalho=False)
-    titulo = estilo._Titulo(["Total de materiais usados"], estilo.TAMANHO_TITULO, "Total de materiais usados")
-    arquivo.adicionar(estilo._alto_da_pagina(titulo, estilo.TEXTO, subtitulo, pagina_nova=False))
+    titulo_pagina = estilo._Titulo([titulo], estilo.TAMANHO_TITULO, titulo)
+    arquivo.adicionar(estilo._alto_da_pagina(titulo_pagina, estilo.TEXTO, subtitulo, pagina_nova=False))
     letra = Letra(estilo.REGULAR, 9, estilo.SECUNDARIO)
     cabecalho = estilo._linha_de_titulos(
-        [("Material", "", letra), ("Quantidade histórica utilizada", "right", Letra(estilo.MEDIA, 9, estilo.TEXTO))],
+        [("Material", "", letra), (coluna_quantidade, "right", Letra(estilo.MEDIA, 9, estilo.TEXTO))],
         COLUNAS,
         altura=estilo.LINHA_CABECALHO_SALDO - estilo.FIM_DA_DATA,
         base=estilo.BASE_CABECALHO_SALDO - estilo.FIM_DA_DATA,

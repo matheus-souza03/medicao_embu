@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <base target="_top" />
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: #211261; font: 16px/1.5 system-ui, sans-serif; }
+    .faixa { height: 6px; background: repeating-linear-gradient(-45deg, #ffc844 0 12px, #211261 12px 24px); }
+    main { padding: 20px 24px; }
+    p { margin: 0 0 16px; }
+    .detalhe { color: hsl(249 14% 36%); font-size: 14px; }
+    input { display: block; width: 100%; padding: 10px; margin: 6px 0 20px; border: 1px solid hsl(249 16% 62%); border-radius: 8px; font: inherit; }
+    button, .botao { border: 0; border-radius: 8px; padding: 10px 16px; background: #211261; color: white; font: inherit; cursor: pointer; display: inline-block; text-decoration: none; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .secundario { background: hsl(249 60% 96%); color: #211261; }
+    .acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+    :focus-visible { outline: 3px solid #ffc844; outline-offset: 2px; }
+    #erro { background: hsl(4 90% 96%); color: hsl(4 72% 40%); padding: 12px; border-radius: 8px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="faixa"></div>
+  <main>
+    <p>Escolha a data dos serviços para consultar os materiais utilizados naquele dia.</p>
+    <p class="detalhe">Segunda a sexta-feira. O relatório será salvo em uma nova pasta dentro de Relatório Diário.</p>
+    <p id="erro" role="alert" hidden></p>
+    <form id="formulario">
+      <label for="data">Data do serviço</label>
+      <input id="data" type="date" required />
+      <div class="acoes">
+        <button id="gerar" type="submit">Gerar relatório</button>
+        <button class="secundario" type="button" onclick="google.script.host.close()">Cancelar</button>
+      </div>
+    </form>
+    <p id="estado" role="status" aria-live="polite"></p>
+    <div id="pronto" hidden>
+      <p id="arquivo"></p>
+      <div class="acoes">
+        <a id="baixar" class="botao" target="_blank" rel="noopener">Baixar relatório</a>
+        <a id="pasta" class="botao secundario" target="_blank" rel="noopener">Abrir pasta</a>
+        <button id="outro" class="secundario" type="button">Gerar outro dia</button>
+      </div>
+    </div>
+  </main>
+  <script>
+    const elemento = (id) => document.getElementById(id);
+    function mostrarErro(texto) {
+      elemento("erro").textContent = texto || "";
+      elemento("erro").hidden = !texto;
+    }
+    function falhar(texto) {
+      elemento("formulario").inert = false;
+      elemento("gerar").disabled = false;
+      elemento("estado").textContent = "";
+      mostrarErro(texto);
+    }
+    elemento("formulario").addEventListener("submit", (evento) => {
+      evento.preventDefault();
+      if (elemento("gerar").disabled) return;
+      const data = elemento("data").value;
+      const dia = new Date(`${data}T12:00:00Z`);
+      if (!data || isNaN(dia.getTime())) { mostrarErro("Informe a data do relatório."); return; }
+      if (dia.getUTCDay() === 0 || dia.getUTCDay() === 6) {
+        mostrarErro("Escolha um dia de segunda a sexta-feira."); return;
+      }
+      mostrarErro("");
+      elemento("formulario").inert = true;
+      elemento("gerar").disabled = true;
+      elemento("estado").textContent = "Consultando os materiais e gerando o relatório…";
+      google.script.run.withSuccessHandler((resposta) => {
+        if (!resposta || !resposta.ok) { falhar((resposta && resposta.erro) || "Não foi possível gerar o relatório diário."); return; }
+        elemento("formulario").hidden = true;
+        elemento("estado").textContent = `Relatório de ${resposta.data} salvo.`;
+        elemento("arquivo").textContent = resposta.nome;
+        elemento("baixar").href = resposta.baixar;
+        elemento("pasta").href = resposta.abrirPasta;
+        elemento("pronto").hidden = false;
+      }).withFailureHandler(() => falhar("A comunicação com a planilha falhou. Tente de novo."))
+        .gerarRelatorioDiario({ data: data });
+    });
+    elemento("outro").addEventListener("click", () => {
+      elemento("pronto").hidden = true;
+      elemento("formulario").hidden = false;
+      falhar("");
+    });
+  </script>
+</body>
+</html>

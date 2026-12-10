@@ -85,6 +85,47 @@ const valoresDe = (aba) => aba.getDataRange().getValues(); // como o Planilhas m
 const linhaDe = (aba, material) => valoresDe(aba).find((linha) => linha[0] === material);
 const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
+test("diário de ponta a ponta soma a data, salva Word e preserva lançamentos e relatórios anteriores", { skip: PYTHON ? false : "defina PYTHON_GERADOR para rodar" }, async () => {
+  const gerador = await iniciarGerador();
+  try {
+    const ambiente = criarAmbiente();
+    ambiente.propriedades.URL_GERADOR = gerador.url;
+    ambiente.propriedades.CHAVE_GERADOR = CHAVE;
+    const atual = envio(1, ["Rua A", "1", "Centro", "2026-12-10", { rele_qtd: "2", cabo: CABO_COBRE, cabo_metros: "2,5" }]);
+    assert.equal(ambiente.post(atual).ok, true);
+    const antigos = ambiente.global.obterPlanilhaAntigos(ambiente.planilha, true);
+    const abaAntiga = ambiente.global.obterAbaAntigos(antigos);
+    abaAntiga.dados = [["ID", "Data", `${RELE} (QTD)`, "Cabo", "Cabo (metros)"],
+      ["antigo", "10/12/2026", 3, "CABO PP 2.5 (METROS)", 1.25],
+      [atual.id, "10/12/2026", 999, CABO_COBRE, 999],
+      ["outra-data", "09/12/2026", 999, CABO_COBRE, 999]];
+    ambiente.propriedades.PLANILHA_ANTIGOS_ID = antigos.getId();
+    ambiente.criarAba("Entradas", [["MATERIAL", "QUANTIDADE HISTÓRICA UTILIZADA"], [RELE, 100000]]);
+    ambiente.propriedadesDocumento.RELATORIO_PENDENTE = '{"nome":"Pendente"}';
+    const retrato = () => JSON.stringify([ambiente.planilha.abas, antigos.abas, ambiente.propriedades, ambiente.propriedadesDocumento]);
+    const antes = retrato();
+    ambiente.gerador = chamarComCurl;
+    const resposta = ambiente.global.gerarRelatorioDiario({ data: "2026-12-10" });
+    assert.equal(resposta.ok, true, resposta.erro);
+    const diarios = ambiente.pastaPlanilha.pastas.find((p) => p.nome === "Relatório Diário");
+    assert.equal(diarios.pastas[0].nome, "2026-12-10__Relatório diário de materiais");
+    const arquivo = diarios.pastas[0].arquivos[0];
+    assert.equal(arquivo.tipo, WORD);
+    const texto = textoDoDocx(arquivo.bytes);
+    assert.ok(texto.includes("Relatório diário de materiais\nEmbu-Guaçu – SP · 10/12/2026"), texto);
+    assert.ok(texto.includes(`Material\nQuantidade utilizada\n${CABO_COBRE}\n3,75 m\n${RELE}\n5 un`), texto);
+    assert.ok(!texto.includes("Lâmpada") && !texto.includes("100000"), texto);
+    assert.equal(retrato(), antes);
+    assert.equal(ambiente.global.gerarRelatorioDiario({ data: "2026-12-10" }).ok, true);
+    assert.equal(diarios.pastas.length, 2);
+    assert.equal(arquivo.isTrashed(), false);
+    assert.equal(retrato(), antes);
+  } finally {
+    gerador.processo.removeAllListeners("exit");
+    gerador.processo.kill();
+  }
+});
+
 test("histórico de materiais de ponta a ponta com o gerador de verdade", { skip: PYTHON ? false : "defina PYTHON_GERADOR para rodar" }, async () => {
   const gerador = await iniciarGerador();
   try {

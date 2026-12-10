@@ -26,6 +26,7 @@ from . import imagens
 from . import google_drive
 from .imagens import ErroFoto
 from .historico import registrar_historico
+from .diario import registrar_diario
 from .pedido import ErroPedido, ler_pedido
 from .principal import BaixarFotos, Preparar, montar_relatorio
 
@@ -83,6 +84,7 @@ def criar_app(baixar: BaixarFotos | None = None) -> Flask:
     app.json.ensure_ascii = False
     app.json.sort_keys = False
     registrar_historico(app, _chave_confere)
+    registrar_diario(app, _chave_confere)
 
     @app.get("/")
     def vida():

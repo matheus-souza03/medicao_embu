@@ -268,6 +268,40 @@ Gerar o histórico não fecha relatórios, não movimenta lançamentos, não alt
 substitui o relatório fotográfico pendente. Os fotográficos e seus saldos continuam juntos em suas
 próprias subpastas de **Relatórios**, com o mesmo nome-base do arquivo fotográfico.
 
+## 9. Relatório diário de materiais
+
+Abra **Relatório > Relatório diário de materiais**, escolha a data e clique em **Gerar relatório**.
+São aceitos os dias de segunda a sexta-feira, sem exclusão automática de feriados. A data usada é
+a da coluna **Data**, que registra o dia do serviço, e não o carimbo de recebimento do celular.
+
+O script consulta **Lançamentos** e **Lançamentos Antigos** para incluir os serviços já fechados.
+Soma os consumos por material, reconhece os nomes antigos e conta uma única vez os registros com o
+mesmo ID. Os lançamentos atuais têm prioridade sobre uma cópia arquivada; registros sem ID são
+considerados individualmente. Materiais sem consumo ficam fora do documento. Uma quantidade
+inválida ou um tipo de material ausente na data escolhida precisa ser corrigido antes de gerar.
+
+O Word usa o layout, as fontes, as cores e o logo do saldo de materiais, com as colunas **Material**
+e **Quantidade utilizada**. O dia aparece abaixo do título. A janela oferece os links **Baixar
+relatório** e **Abrir pasta**.
+
+Ao lado da planilha, a pasta **Relatório Diário** recebe uma nova subpasta por geração, por exemplo:
+
+```text
+Relatório Diário/
+  2026-12-10__Relatório diário de materiais/
+    Relatório diário de materiais - 10-12-2026.docx
+```
+
+Repetir a geração cria outra subpasta, com um sufixo no nome, e preserva os documentos anteriores.
+A consulta não altera nem apaga registros, não prepara Entradas e não fecha o relatório fotográfico.
+Se Lançamentos Antigos estiver configurada, mas inacessível, o diário avisa em vez de gerar um total
+incompleto. A primeira tela abre sem ler os lançamentos; a consulta acontece após escolher a data.
+
+Para disponibilizar: publique a Lambda com a rota `POST /gerar-diario` de `relatorio/diario.py`, envie
+[Diario.gs](Diario.gs), [JanelaDiario.html](JanelaDiario.html) e [Menu.gs](Menu.gs) ao Apps Script e
+reabra a planilha. São usadas as mesmas propriedades `URL_GERADOR` e `CHAVE_GERADOR` dos outros
+relatórios. O clasp inclui os novos arquivos automaticamente.
+
 ## O que o app recebe como resposta
 
 Para quem for mexer no app de campo:

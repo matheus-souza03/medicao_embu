@@ -21,6 +21,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu("Relatório")
     .addItem("Gerar relatório", "abrirRelatorio")
     .addItem("Total de materiais usados", "abrirHistoricoMateriais")
+    .addItem("Relatório diário de materiais", "abrirRelatorioDiario")
     .addToUi();
 }
 
